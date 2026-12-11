@@ -1,0 +1,431 @@
+import { PAPER_THEMES } from '../data/presets/themes';
+import { SheetDocument, SheetPage, SheetZone } from '../types/sheet';
+import { getDocumentCanvasGeometry } from './paper';
+
+function escapeXml(str: string): string {
+  return String(str)
+    .replace(/&/g, '&amp;')
+    .replace(/</g, '&lt;')
+    .replace(/>/g, '&gt;')
+    .replace(/"/g, '&quot;')
+    .replace(/'/g, '&apos;');
+}
+
+function renderCornerOrnamentsSvg(zone: SheetZone): string {
+  const orn = zone.style.cornerOrnament;
+  if (!orn || orn === 'none') return '';
+  if (
+    zone.shape === 'circle' ||
+    zone.shape === 'doubleCircle' ||
+    zone.shape === 'hexagon' ||
+    zone.shape === 'octagon' ||
+    zone.shape === 'diamond' ||
+    zone.shape === 'shield' ||
+    zone.shape === 'banner'
+  ) {
+    return '';
+  }
+
+  const c = zone.style.borderColor;
+  const corners = [
+    { tx: zone.x + 4, ty: zone.y + 4, sx: 1, sy: 1 },
+    { tx: zone.x + zone.w - 4, ty: zone.y + 4, sx: -1, sy: 1 },
+    { tx: zone.x + 4, ty: zone.y + zone.h - 4, sx: 1, sy: -1 },
+    { tx: zone.x + zone.w - 4, ty: zone.y + zone.h - 4, sx: -1, sy: -1 },
+  ];
+
+  return corners
+    .map(({ tx, ty, sx, sy }) => {
+      const tf = `translate(${tx}, ${ty}) scale(${sx}, ${sy})`;
+      if (orn === 'classic') {
+        return `<g transform="${tf}"><path d="M1 14 V3 Q1 1 3 1 H14" fill="none" stroke="${c}" stroke-width="1.5" /><circle cx="4.5" cy="4.5" r="1.4" fill="${c}" /></g>`;
+      }
+      if (orn === 'dossier') {
+        return `<g transform="${tf}"><path d="M1 12 V1 H12" fill="none" stroke="${c}" stroke-width="2" /></g>`;
+      }
+      return `<g transform="${tf}"><path d="M1 12 V5 L5 1 H12" fill="none" stroke="${c}" stroke-width="1.5" /></g>`;
+    })
+    .join('');
+}
+
+function renderRpgIconSvg(iconName: string, cx: number, cy: number, size: number, color: string): string {
+  const s = size / 24;
+  const tx = cx - size / 2;
+  const ty = cy - size / 2;
+  const dicePolys: Record<string, { label: string; pts: string }> = {
+    D4: { label: 'd4', pts: '12,3 21,19 3,19' },
+    D6: { label: 'd6', pts: '4,4 20,4 20,20 4,20' },
+    D8: { label: 'd8', pts: '12,2 21,12 12,22 3,12' },
+    D10: { label: 'd10', pts: '12,2 21,10 17,20 7,20 3,10' },
+    D12: { label: 'd12', pts: '12,2 20,7 22,15 16,21 8,21 2,15 4,7' },
+    D20: { label: 'd20', pts: '12,2 20.5,7 20.5,17 12,22 3.5,17 3.5,7' },
+  };
+  if (dicePolys[iconName]) {
+    const d = dicePolys[iconName];
+    return `<g transform="translate(${tx},${ty}) scale(${s})">
+      <polygon points="${d.pts}" fill="none" stroke="${color}" stroke-width="1.8" stroke-linejoin="round" />
+      <text x="12" y="14.5" text-anchor="middle" fill="${color}" font-family="monospace" font-size="7" font-weight="700">${d.label}</text>
+    </g>`;
+  }
+
+  let inner = '';
+  switch (iconName) {
+    case 'Shield':
+    case 'HeraldicShield':
+      inner = `<path d="M4 4h16v6c0 5.5-3.4 9.6-8 11-4.6-1.4-8-5.5-8-11V4z" fill="none" stroke="${color}" stroke-width="1.8" />`;
+      break;
+    case 'Sword':
+    case 'CrossedSwords':
+      inner = `<path d="M14.5 17.5L3 6V3h3l11.5 11.5M13 19l6-6M9.5 17.5L21 6V3h-3L6.5 14.5M11 19l-6-6" fill="none" stroke="${color}" stroke-width="1.8" stroke-linecap="round" />`;
+      break;
+    case 'Droplet':
+      inner = `<path d="M12 2.5C12 2.5 5.5 10.2 5.5 14.5a6.5 6.5 0 0 0 13 0C18.5 10.2 12 2.5 12 2.5z" fill="none" stroke="${color}" stroke-width="1.8" />`;
+      break;
+    case 'Bullet':
+      inner = `<path d="M9 20h6v-3H9v3zM9 17V9c0-2.8 1.5-5.5 3-7 1.5 1.5 3 4.2 3 7v8" fill="none" stroke="${color}" stroke-width="1.8" />`;
+      break;
+    case 'Flame':
+      inner = `<path d="M8.5 14.5A2.5 2.5 0 0 0 11 12c0-1.38-.5-2-1-3-1.07-2.14-.22-4.05 2-6 .5 2.5 2 4.9 4 6.5 2 1.6 3 3.5 3 5.5a7 7 0 1 1-14 0c0-1.15.43-2.29 1-3a2.5 2.5 0 0 0 2.5 2.5z" fill="none" stroke="${color}" stroke-width="1.8" />`;
+      break;
+    case 'Crown':
+      inner = `<path d="M2 18h20v2H2v-2zm0-2L4 6l5 4 3-6 3 6 5-4 2 10H2z" fill="none" stroke="${color}" stroke-width="1.8" stroke-linejoin="round" />`;
+      break;
+    case 'Heart':
+      inner = `<path d="M12 21s-7.5-4.8-9.5-9.5C1 7.8 3.6 4 7.5 4c2.1 0 3.7 1.1 4.5 2.5C12.8 5.1 14.4 4 16.5 4 20.4 4 23 7.8 21.5 11.5 19.5 16.2 12 21 12 21z" fill="none" stroke="${color}" stroke-width="1.8" />`;
+      break;
+    case 'Star':
+      inner = `<polygon points="12,2 15,8.6 22,9.3 16.8,14 18.4,21 12,17.3 5.6,21 7.2,14 2,9.3 9,8.6" fill="none" stroke="${color}" stroke-width="1.8" stroke-linejoin="round" />`;
+      break;
+    case 'Moon':
+      inner = `<path d="M21 12.8A9 9 0 1 1 11.2 3a7 7 0 0 0 9.8 9.8z" fill="none" stroke="${color}" stroke-width="1.8" />`;
+      break;
+    case 'Sun':
+      inner = `<circle cx="12" cy="12" r="4" fill="none" stroke="${color}" stroke-width="1.8" /><path d="M12 2v3M12 19v3M2 12h3M19 12h3M4.9 4.9l2.1 2.1M17 17l2.1 2.1M19.1 4.9L17 7M7 17l-2.1 2.1" stroke="${color}" stroke-width="1.6" />`;
+      break;
+    case 'Skull':
+      inner = `<circle cx="12" cy="10" r="7" fill="none" stroke="${color}" stroke-width="1.8" /><rect x="9" y="16" width="6" height="4" fill="none" stroke="${color}" stroke-width="1.6" /><circle cx="9.5" cy="10" r="1.3" fill="${color}" /><circle cx="14.5" cy="10" r="1.3" fill="${color}" />`;
+      break;
+    default:
+      inner = `<circle cx="12" cy="12" r="9" fill="none" stroke="${color}" stroke-width="1.8" /><polygon points="12,5 15,12 12,19 9,12" fill="none" stroke="${color}" stroke-width="1.4" />`;
+      break;
+  }
+
+  return `<g transform="translate(${tx},${ty}) scale(${s})">${inner}</g>`;
+}
+
+function renderShapeSvg(zone: SheetZone): string {
+  const { x, y, w, h, shape, style } = zone;
+  const stroke = style.borderStyle === 'none' ? 'none' : style.borderColor;
+  const sw = style.borderStyle === 'none' ? 0 : style.borderWidth;
+  const dash = style.borderStyle === 'dashed' ? 'stroke-dasharray="5 4"' : '';
+
+  let shapeSvg = '';
+  if (shape === 'circle' || shape === 'doubleCircle') {
+    const cx = x + w / 2;
+    const cy = y + h / 2;
+    const rx = w / 2;
+    const ry = h / 2;
+    shapeSvg = `<ellipse cx="${cx}" cy="${cy}" rx="${rx}" ry="${ry}" fill="${style.bgColor}" stroke="${stroke}" stroke-width="${sw}" ${dash} />`;
+    if (shape === 'doubleCircle' && sw > 0) {
+      shapeSvg += `<ellipse cx="${cx}" cy="${cy}" rx="${Math.max(4, rx - 6)}" ry="${Math.max(4, ry - 6)}" fill="none" stroke="${stroke}" stroke-width="1" stroke-opacity="0.65" />`;
+    }
+  } else if (shape === 'hexagon') {
+    const pts = `${x + w * 0.25},${y + 2} ${x + w * 0.75},${y + 2} ${x + w - 2},${y + h * 0.5} ${x + w * 0.75},${y + h - 2} ${x + w * 0.25},${y + h - 2} ${x + 2},${y + h * 0.5}`;
+    shapeSvg = `<polygon points="${pts}" fill="${style.bgColor}" stroke="${stroke}" stroke-width="${sw}" ${dash} />`;
+  } else if (shape === 'octagon') {
+    const pts = `${x + w * 0.3},${y + 2} ${x + w * 0.7},${y + 2} ${x + w - 2},${y + h * 0.3} ${x + w - 2},${y + h * 0.7} ${x + w * 0.7},${y + h - 2} ${x + w * 0.3},${y + h - 2} ${x + 2},${y + h * 0.7} ${x + 2},${y + h * 0.3}`;
+    shapeSvg = `<polygon points="${pts}" fill="${style.bgColor}" stroke="${stroke}" stroke-width="${sw}" ${dash} />`;
+  } else if (shape === 'diamond') {
+    const pts = `${x + w * 0.5},${y + 2} ${x + w - 2},${y + h * 0.5} ${x + w * 0.5},${y + h - 2} ${x + 2},${y + h * 0.5}`;
+    shapeSvg = `<polygon points="${pts}" fill="${style.bgColor}" stroke="${stroke}" stroke-width="${sw}" ${dash} />`;
+  } else if (shape === 'shield') {
+    const d = `M ${x + 4},${y + 4} L ${x + w - 4},${y + 4} L ${x + w - 4},${y + h * 0.48} C ${x + w - 4},${y + h * 0.74} ${x + w * 0.72},${y + h * 0.92} ${x + w * 0.5},${y + h - 2} C ${x + w * 0.28},${y + h * 0.92} ${x + 4},${y + h * 0.74} ${x + 4},${y + h * 0.48} Z`;
+    shapeSvg = `<path d="${d}" fill="${style.bgColor}" stroke="${stroke}" stroke-width="${sw}" ${dash} />`;
+  } else if (shape === 'banner') {
+    const pts = `${x + 1},${y + 1} ${x + w - 1},${y + 1} ${x + w - 1},${y + h * 0.88} ${x + w * 0.96},${y + h - 1} ${x + w * 0.04},${y + h - 1} ${x + 1},${y + h * 0.88}`;
+    shapeSvg = `<polygon points="${pts}" fill="${style.bgColor}" stroke="${stroke}" stroke-width="${sw}" ${dash} />`;
+  } else {
+    const rx = shape === 'arched' ? Math.min(w / 2, 60) : 6;
+    shapeSvg = `<rect x="${x}" y="${y}" width="${w}" height="${h}" rx="${rx}" fill="${style.bgColor}" stroke="${stroke}" stroke-width="${sw}" ${dash} />`;
+  }
+
+  return shapeSvg + renderCornerOrnamentsSvg(zone);
+}
+
+function renderZoneContentSvg(zone: SheetZone, fontFamily: string, blank: boolean): string {
+  const inset =
+    zone.shape === 'circle' || zone.shape === 'doubleCircle'
+      ? zone.style.padding + 14
+      : zone.shape === 'diamond'
+        ? zone.style.padding + 20
+        : zone.style.padding;
+
+  let curY = zone.y + inset + 12;
+  const xStart = zone.x + inset;
+  const maxW = Math.max(40, zone.w - inset * 2);
+  const clipId = `clip-${escapeXml(zone.id)}`;
+  let lines = '';
+
+  if (zone.style.showHeader) {
+    const titleX = zone.style.titleAlign === 'center' ? zone.x + zone.w / 2 : xStart;
+    const anchor = zone.style.titleAlign === 'center' ? 'middle' : 'start';
+    lines += `<text x="${titleX}" y="${curY}" text-anchor="${anchor}" fill="${zone.style.textColor}" font-family="${fontFamily}" font-size="11.5" font-weight="700">${escapeXml(zone.title.toUpperCase())}</text>`;
+    curY += 6;
+    lines += `<line x1="${xStart}" y1="${curY}" x2="${xStart + maxW}" y2="${curY}" stroke="${zone.style.borderColor}" stroke-opacity="0.45" stroke-width="1" />`;
+    curY += 15;
+  }
+
+  for (const w of zone.widgets) {
+    const d = w.data;
+    if (d.type === 'header') {
+      for (const f of d.fields) {
+        const val = blank ? '________________' : f.value || '—';
+        lines += `<text x="${xStart}" y="${curY}" fill="${zone.style.textColor}" font-family="sans-serif" font-size="10"><tspan opacity="0.65">${escapeXml(f.label)}: </tspan><tspan font-weight="700">${escapeXml(val)}</tspan></text>`;
+        curY += 15;
+      }
+    } else if (d.type === 'attributes') {
+      for (const it of d.items) {
+        const rightVal = blank
+          ? '[    ]'
+          : d.mode === 'die'
+            ? it.die || 'd6'
+            : d.mode === 'scoreMod'
+              ? `${it.value} (${Math.floor((it.value - 10) / 2) >= 0 ? '+' : ''}${Math.floor((it.value - 10) / 2)})`
+              : d.mode === 'percent'
+                ? `${it.value}% (${Math.floor(it.value / 2)}/${Math.floor(it.value / 5)})`
+                : `${it.value}`;
+        lines += `<text x="${xStart}" y="${curY}" fill="${zone.style.textColor}" font-family="sans-serif" font-size="11" font-weight="600">${escapeXml(it.abbr)} · ${escapeXml(it.name)}</text>`;
+        lines += `<text x="${xStart + maxW}" y="${curY}" text-anchor="end" fill="${zone.style.textColor}" font-family="monospace" font-size="11" font-weight="700">${escapeXml(rightVal)}</text>`;
+        curY += 17;
+      }
+    } else if (d.type === 'skills') {
+      const cols = d.columns === 2 ? 2 : 1;
+      const colW = maxW / cols;
+      d.items.forEach((sk, idx) => {
+        const col = cols === 2 ? idx % 2 : 0;
+        const row = cols === 2 ? Math.floor(idx / 2) : idx;
+        const sx = xStart + col * colW;
+        const sy = curY + row * 14;
+        const val = blank
+          ? '[  ]'
+          : d.mode === 'die'
+            ? sk.die || 'd4-2'
+            : d.mode === 'ranks'
+              ? `${(sk.ranks || 0) + (sk.misc || 0) >= 0 ? '+' : ''}${(sk.ranks || 0) + (sk.misc || 0)}`
+              : d.mode === 'percent'
+                ? `${sk.base || 0}%`
+                : `+${sk.ranks || 0}`;
+        lines += `<text x="${sx}" y="${sy}" fill="${zone.style.textColor}" font-family="sans-serif" font-size="10">${escapeXml(sk.name)}</text>`;
+        lines += `<text x="${sx + colW - 6}" y="${sy}" text-anchor="end" fill="${zone.style.textColor}" font-family="monospace" font-size="10" font-weight="700">${escapeXml(val)}</text>`;
+      });
+      curY += Math.ceil(d.items.length / cols) * 14 + 6;
+    } else if (d.type === 'derived') {
+      const cols = d.columns || 2;
+      const cellW = maxW / cols;
+      d.items.forEach((it, idx) => {
+        const col = idx % cols;
+        const row = Math.floor(idx / cols);
+        const cx = xStart + col * cellW + cellW / 2;
+        const cy = curY + row * 34;
+        lines += `<text x="${cx}" y="${cy}" text-anchor="middle" fill="${zone.style.textColor}" opacity="0.7" font-family="sans-serif" font-size="9">${escapeXml(it.label)}</text>`;
+        lines += `<text x="${cx}" y="${cy + 14}" text-anchor="middle" fill="${zone.style.textColor}" font-family="monospace" font-size="12" font-weight="700">${escapeXml(blank ? '____' : it.value)}</text>`;
+      });
+      curY += Math.ceil(d.items.length / cols) * 34 + 6;
+    } else if (d.type === 'tracker') {
+      for (const r of d.rows) {
+        lines += `<text x="${xStart}" y="${curY}" fill="${zone.style.textColor}" font-family="sans-serif" font-size="10" font-weight="600">${escapeXml(r.label)} (${blank ? '__' : r.current}/${r.max})</text>`;
+        curY += 6;
+        for (let i = 0; i < r.max; i++) {
+          const bx = xStart + i * 16;
+          const active = !blank && i < r.current;
+          lines += `<rect x="${bx}" y="${curY}" width="12" height="12" rx="${r.markerShape === 'circle' ? 6 : 2}" fill="${active ? '#B43E2B' : 'none'}" stroke="${zone.style.borderColor}" stroke-width="1" />`;
+        }
+        curY += 24;
+      }
+    } else if (d.type === 'ammo') {
+      for (const it of d.items) {
+        lines += `<text x="${xStart}" y="${curY}" fill="${zone.style.textColor}" font-family="sans-serif" font-size="10" font-weight="600">${escapeXml(it.name)}</text>`;
+        curY += 5;
+        for (let i = 0; i < Math.min(it.max, 24); i++) {
+          const bx = xStart + i * 14;
+          const active = !blank && i < it.current;
+          lines += `<rect x="${bx}" y="${curY}" width="10" height="10" rx="1.5" fill="${active ? '#B43E2B' : 'none'}" stroke="${zone.style.borderColor}" stroke-width="1" />`;
+        }
+        curY += 20;
+      }
+    } else if (d.type === 'advances') {
+      d.items.forEach((adv, idx) => {
+        const active = !blank && adv.done;
+        lines += `<rect x="${xStart}" y="${curY - 9}" width="10" height="10" rx="1.5" fill="${active ? '#B43E2B' : 'none'}" stroke="${zone.style.borderColor}" stroke-width="1" />`;
+        lines += `<text x="${xStart + 15}" y="${curY}" fill="${zone.style.textColor}" font-family="sans-serif" font-size="9.5"><tspan opacity="0.65">${idx + 1}. ${escapeXml(adv.rank)}: </tspan><tspan font-weight="600">${escapeXml(blank ? '____________' : adv.note || '—')}</tspan></text>`;
+        curY += 15;
+      });
+    } else if (d.type === 'clock') {
+      const cx = zone.x + zone.w / 2;
+      const cy = curY + 34;
+      const r = 34;
+      lines += `<circle cx="${cx}" cy="${cy}" r="${r}" fill="none" stroke="${zone.style.textColor}" stroke-width="1.5" />`;
+      for (let i = 0; i < d.segments; i++) {
+        const a1 = (i * 2 * Math.PI) / d.segments - Math.PI / 2;
+        const a2 = ((i + 1) * 2 * Math.PI) / d.segments - Math.PI / 2;
+        const x1 = cx + r * Math.cos(a1);
+        const y1 = cy + r * Math.sin(a1);
+        const x2 = cx + r * Math.cos(a2);
+        const y2 = cy + r * Math.sin(a2);
+        const fill = !blank && i < d.filled ? d.color : 'none';
+        lines += `<path d="M ${cx} ${cy} L ${x1} ${y1} A ${r} ${r} 0 0 1 ${x2} ${y2} Z" fill="${fill}" stroke="${zone.style.textColor}" stroke-width="1" />`;
+      }
+      curY += 84;
+      lines += `<text x="${cx}" y="${curY}" text-anchor="middle" fill="${zone.style.textColor}" font-family="sans-serif" font-size="10">${escapeXml(d.caption)}</text>`;
+      curY += 14;
+    } else if (d.type === 'traits') {
+      for (const it of d.items) {
+        lines += `<text x="${xStart}" y="${curY}" fill="${zone.style.textColor}" font-family="sans-serif" font-size="10.5" font-weight="700">${escapeXml(blank ? '________________________' : it.title)}</text>`;
+        curY += 13;
+        if (!blank && it.description) {
+          lines += `<text x="${xStart}" y="${curY}" fill="${zone.style.textColor}" opacity="0.75" font-family="sans-serif" font-size="9.5">${escapeXml(it.description.slice(0, 72))}</text>`;
+          curY += 13;
+        }
+      }
+    } else if (d.type === 'powers') {
+      for (const pw of d.items) {
+        const title = blank ? '____________________' : `${pw.name} (${pw.cost})`;
+        lines += `<text x="${xStart}" y="${curY}" fill="${zone.style.textColor}" font-family="sans-serif" font-size="10" font-weight="700">${escapeXml(title)}</text>`;
+        curY += 13;
+        if (!blank && pw.summary) {
+          lines += `<text x="${xStart}" y="${curY}" fill="${zone.style.textColor}" opacity="0.75" font-family="sans-serif" font-size="9">${escapeXml(pw.summary.slice(0, 72))}</text>`;
+          curY += 13;
+        }
+      }
+    } else if (d.type === 'table') {
+      const cols = d.columns.length || 1;
+      const cw = maxW / cols;
+      d.columns.forEach((c, ci) => {
+        lines += `<text x="${xStart + ci * cw}" y="${curY}" fill="${zone.style.textColor}" font-family="sans-serif" font-size="9.5" font-weight="700">${escapeXml(c)}</text>`;
+      });
+      curY += 13;
+      for (const row of d.rows) {
+        d.columns.forEach((_, ci) => {
+          const val = blank ? '___' : row[ci] || '';
+          lines += `<text x="${xStart + ci * cw}" y="${curY}" fill="${zone.style.textColor}" font-family="monospace" font-size="9.5">${escapeXml(val.slice(0, 18))}</text>`;
+        });
+        curY += 14;
+      }
+    } else if (d.type === 'divider') {
+      lines += `<line x1="${xStart}" y1="${curY}" x2="${xStart + maxW}" y2="${curY}" stroke="${zone.style.borderColor}" stroke-width="1" />`;
+      curY += 14;
+    } else if (d.type === 'richtext') {
+      const availRows = Math.max(4, Math.floor((zone.y + zone.h - curY - inset) / 18));
+      if (d.lineStyle === 'dotted') {
+        for (let r = 0; r < availRows; r++) {
+          for (let dx = 4; dx < maxW - 4; dx += 14) {
+            lines += `<circle cx="${xStart + dx}" cy="${curY + r * 18 - 4}" r="0.9" fill="${zone.style.borderColor}" fill-opacity="0.35" />`;
+          }
+        }
+      } else if (blank || d.lineStyle === 'lined') {
+        for (let r = 0; r < availRows; r++) {
+          lines += `<line x1="${xStart}" y1="${curY + r * 18}" x2="${xStart + maxW}" y2="${curY + r * 18}" stroke="${zone.style.borderColor}" stroke-opacity="0.3" stroke-width="1" />`;
+        }
+      }
+      if (!blank && d.content) {
+        const textLines = d.content.split('\n').slice(0, availRows);
+        let textY = curY;
+        for (const tl of textLines) {
+          lines += `<text x="${xStart}" y="${textY}" fill="${zone.style.textColor}" font-family="sans-serif" font-size="10">${escapeXml(tl.slice(0, 74))}</text>`;
+          textY += 18;
+        }
+      }
+      curY += availRows * 18;
+    } else if ((d.type === 'image' || d.type === 'drawing') && !blank && d.dataUrl) {
+      const imgH = Math.max(40, zone.h - inset * 2 - 26);
+      lines += `<image href="${escapeXml(d.dataUrl)}" x="${xStart}" y="${curY - 10}" width="${maxW}" height="${imgH}" preserveAspectRatio="xMidYMid meet" />`;
+    } else if (d.type === 'icon') {
+      const cx = zone.x + zone.w / 2;
+      const cy = zone.y + zone.h / 2 - 6;
+      lines += renderRpgIconSvg(d.iconName, cx, cy, Math.min(d.size || 48, 72), d.color || zone.style.textColor);
+      lines += `<text x="${cx}" y="${cy + Math.min(d.size || 48, 72) / 2 + 16}" text-anchor="middle" fill="${zone.style.textColor}" font-family="sans-serif" font-size="11" font-weight="700">${escapeXml(d.label)}</text>`;
+    }
+  }
+
+  return `<defs><clipPath id="${clipId}"><rect x="${zone.x}" y="${zone.y}" width="${zone.w}" height="${zone.h}" /></clipPath></defs><g clip-path="url(#${clipId})">${lines}</g>`;
+}
+
+export function buildPageSvgString(doc: SheetDocument, page: SheetPage, blank = false): string {
+  const geom = getDocumentCanvasGeometry(doc);
+  const theme = PAPER_THEMES[doc.paperTheme] || PAPER_THEMES.crisp;
+  const fontFamily =
+    doc.fontStyle === 'editorial'
+      ? 'Georgia, serif'
+      : doc.fontStyle === 'mono'
+        ? 'monospace'
+        : 'sans-serif';
+
+  const body = [...page.zones]
+    .sort((a, b) => a.zIndex - b.zIndex)
+    .map((z) => `${renderShapeSvg(z)}\n${renderZoneContentSvg(z, fontFamily, blank)}`)
+    .join('\n');
+
+  return `<?xml version="1.0" encoding="UTF-8"?>
+<svg xmlns="http://www.w3.org/2000/svg" width="${geom.physicalW}" height="${geom.physicalH}" viewBox="0 0 ${geom.logicalW} ${geom.logicalH}">
+  <rect x="0" y="0" width="${geom.logicalW}" height="${geom.logicalH}" fill="${theme.pageBg}" />
+  ${body}
+</svg>`;
+}
+
+export function exportPageAsSvg(doc: SheetDocument, page: SheetPage, blank = false, suffix = ''): void {
+  const svg = buildPageSvgString(doc, page, blank);
+  const blob = new Blob([svg], { type: 'image/svg+xml;charset=utf-8' });
+  const url = URL.createObjectURL(blob);
+  const link = document.createElement('a');
+  const safeName = (doc.name || 'ficha').toLowerCase().replace(/[^a-z0-9-_]+/gi, '-');
+  link.href = url;
+  link.download = `${safeName}${suffix}-${blank ? 'em-branco' : 'pagina'}.svg`;
+  document.body.appendChild(link);
+  link.click();
+  document.body.removeChild(link);
+  URL.revokeObjectURL(url);
+}
+
+export function exportPageAsPng(doc: SheetDocument, page: SheetPage, blank = false, suffix = ''): void {
+  const geom = getDocumentCanvasGeometry(doc);
+  const svg = buildPageSvgString(doc, page, blank);
+  const svgBlob = new Blob([svg], { type: 'image/svg+xml;charset=utf-8' });
+  const url = URL.createObjectURL(svgBlob);
+  const img = new Image();
+  img.onload = () => {
+    const scale = 2; // 2x crisp high-DPI PNG
+    const canvas = document.createElement('canvas');
+    canvas.width = geom.physicalW * scale;
+    canvas.height = geom.physicalH * scale;
+    const ctx = canvas.getContext('2d');
+    if (ctx) {
+      ctx.drawImage(img, 0, 0, canvas.width, canvas.height);
+      const pngUrl = canvas.toDataURL('image/png');
+      const link = document.createElement('a');
+      const safeName = (doc.name || 'ficha').toLowerCase().replace(/[^a-z0-9-_]+/gi, '-');
+      link.href = pngUrl;
+      link.download = `${safeName}${suffix}-${blank ? 'em-branco' : 'pagina'}.png`;
+      document.body.appendChild(link);
+      link.click();
+      document.body.removeChild(link);
+    }
+    URL.revokeObjectURL(url);
+  };
+  img.src = url;
+}
+
+export function exportAllPagesAsPng(doc: SheetDocument, blank = false): void {
+  doc.pages.forEach((p, idx) => {
+    setTimeout(() => {
+      exportPageAsPng(doc, p, blank, `-p${idx + 1}`);
+    }, idx * 240);
+  });
+}
+
+export function exportAllPagesAsSvg(doc: SheetDocument, blank = false): void {
+  doc.pages.forEach((p, idx) => {
+    setTimeout(() => {
+      exportPageAsSvg(doc, p, blank, `-p${idx + 1}`);
+    }, idx * 180);
+  });
+}

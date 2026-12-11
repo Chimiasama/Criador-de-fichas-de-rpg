@@ -1,0 +1,6 @@
+{
+  "name": "Forja de Fichas RPG",
+  "description": "Criador modular e offline de fichas de RPG de mesa com zonas geométricas livres e modelos nativos de SWADE, D&D 3.5 OGL, CoC 7e, Fate e mais.",
+  "requestFramePermissions": [],
+  "majorCapabilities": []
+}
