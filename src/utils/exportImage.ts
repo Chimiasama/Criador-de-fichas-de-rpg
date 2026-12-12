@@ -1,6 +1,8 @@
 import { PAPER_THEMES } from '../data/presets/themes';
-import { SheetDocument, SheetPage, SheetZone } from '../types/sheet';
+import { PageFrameStyle, SheetDocument, SheetPage, SheetZone } from '../types/sheet';
+import { buildCornerOrnamentInnerSvg, buildPageFrameSvgInner } from './ornamentsSvg';
 import { getDocumentCanvasGeometry } from './paper';
+import { buildSvgZoneClipShape, getShapeSafeInsets } from './shapeGeometry';
 
 function escapeXml(str: string): string {
   return String(str)
@@ -37,13 +39,8 @@ function renderCornerOrnamentsSvg(zone: SheetZone): string {
   return corners
     .map(({ tx, ty, sx, sy }) => {
       const tf = `translate(${tx}, ${ty}) scale(${sx}, ${sy})`;
-      if (orn === 'classic') {
-        return `<g transform="${tf}"><path d="M1 14 V3 Q1 1 3 1 H14" fill="none" stroke="${c}" stroke-width="1.5" /><circle cx="4.5" cy="4.5" r="1.4" fill="${c}" /></g>`;
-      }
-      if (orn === 'dossier') {
-        return `<g transform="${tf}"><path d="M1 12 V1 H12" fill="none" stroke="${c}" stroke-width="2" /></g>`;
-      }
-      return `<g transform="${tf}"><path d="M1 12 V5 L5 1 H12" fill="none" stroke="${c}" stroke-width="1.5" /></g>`;
+      const inner = buildCornerOrnamentInnerSvg(orn, c);
+      return inner ? `<g transform="${tf}">${inner}</g>` : '';
     })
     .join('');
 }
@@ -153,26 +150,22 @@ function renderShapeSvg(zone: SheetZone): string {
 }
 
 function renderZoneContentSvg(zone: SheetZone, fontFamily: string, blank: boolean): string {
-  const inset =
-    zone.shape === 'circle' || zone.shape === 'doubleCircle'
-      ? zone.style.padding + 14
-      : zone.shape === 'diamond'
-        ? zone.style.padding + 20
-        : zone.style.padding;
+  const insets = getShapeSafeInsets(zone);
+  const centerTitle = zone.style.titleAlign === 'center' || insets.headerCenterRecommended;
 
-  let curY = zone.y + inset + 12;
-  const xStart = zone.x + inset;
-  const maxW = Math.max(40, zone.w - inset * 2);
+  let curY = zone.y + insets.top + 12;
+  const xStart = zone.x + insets.left;
+  const maxW = Math.max(40, zone.w - insets.left - insets.right);
   const clipId = `clip-${escapeXml(zone.id)}`;
   let lines = '';
 
   if (zone.style.showHeader) {
-    const titleX = zone.style.titleAlign === 'center' ? zone.x + zone.w / 2 : xStart;
-    const anchor = zone.style.titleAlign === 'center' ? 'middle' : 'start';
+    const titleX = centerTitle ? zone.x + zone.w / 2 : xStart;
+    const anchor = centerTitle ? 'middle' : 'start';
     lines += `<text x="${titleX}" y="${curY}" text-anchor="${anchor}" fill="${zone.style.textColor}" font-family="${fontFamily}" font-size="11.5" font-weight="700">${escapeXml(zone.title.toUpperCase())}</text>`;
     curY += 6;
     lines += `<line x1="${xStart}" y1="${curY}" x2="${xStart + maxW}" y2="${curY}" stroke="${zone.style.borderColor}" stroke-opacity="0.45" stroke-width="1" />`;
-    curY += 15;
+    curY += 14;
   }
 
   for (const w of zone.widgets) {
@@ -184,7 +177,14 @@ function renderZoneContentSvg(zone: SheetZone, fontFamily: string, blank: boolea
         curY += 15;
       }
     } else if (d.type === 'attributes') {
-      for (const it of d.items) {
+      const isHoriz = d.layout === 'horizontal' && maxW >= 260;
+      const cols = isHoriz ? (d.columns || (d.items.length >= 6 ? 3 : 2)) : 1;
+      const colW = maxW / cols;
+      d.items.forEach((it, idx) => {
+        const col = idx % cols;
+        const row = Math.floor(idx / cols);
+        const ax = xStart + col * colW;
+        const ay = curY + row * 19;
         const rightVal = blank
           ? '[    ]'
           : d.mode === 'die'
@@ -194,10 +194,10 @@ function renderZoneContentSvg(zone: SheetZone, fontFamily: string, blank: boolea
               : d.mode === 'percent'
                 ? `${it.value}% (${Math.floor(it.value / 2)}/${Math.floor(it.value / 5)})`
                 : `${it.value}`;
-        lines += `<text x="${xStart}" y="${curY}" fill="${zone.style.textColor}" font-family="sans-serif" font-size="11" font-weight="600">${escapeXml(it.abbr)} · ${escapeXml(it.name)}</text>`;
-        lines += `<text x="${xStart + maxW}" y="${curY}" text-anchor="end" fill="${zone.style.textColor}" font-family="monospace" font-size="11" font-weight="700">${escapeXml(rightVal)}</text>`;
-        curY += 17;
-      }
+        lines += `<text x="${ax}" y="${ay}" fill="${zone.style.textColor}" font-family="sans-serif" font-size="${isHoriz ? '10' : '11'}" font-weight="600">${escapeXml(it.abbr)} · ${escapeXml(it.name)}</text>`;
+        lines += `<text x="${ax + colW - (cols > 1 ? 8 : 0)}" y="${ay}" text-anchor="end" fill="${zone.style.textColor}" font-family="monospace" font-size="${isHoriz ? '10' : '11'}" font-weight="700">${escapeXml(rightVal)}</text>`;
+      });
+      curY += Math.ceil(d.items.length / cols) * 19 + 4;
     } else if (d.type === 'skills') {
       const cols = d.columns === 2 ? 2 : 1;
       const colW = maxW / cols;
@@ -315,7 +315,7 @@ function renderZoneContentSvg(zone: SheetZone, fontFamily: string, blank: boolea
       lines += `<line x1="${xStart}" y1="${curY}" x2="${xStart + maxW}" y2="${curY}" stroke="${zone.style.borderColor}" stroke-width="1" />`;
       curY += 14;
     } else if (d.type === 'richtext') {
-      const availRows = Math.max(4, Math.floor((zone.y + zone.h - curY - inset) / 18));
+      const availRows = Math.max(4, Math.floor((zone.y + zone.h - curY - insets.bottom) / 18));
       if (d.lineStyle === 'dotted') {
         for (let r = 0; r < availRows; r++) {
           for (let dx = 4; dx < maxW - 4; dx += 14) {
@@ -337,7 +337,7 @@ function renderZoneContentSvg(zone: SheetZone, fontFamily: string, blank: boolea
       }
       curY += availRows * 18;
     } else if ((d.type === 'image' || d.type === 'drawing') && !blank && d.dataUrl) {
-      const imgH = Math.max(40, zone.h - inset * 2 - 26);
+      const imgH = Math.max(40, zone.h - insets.top - insets.bottom - 24);
       lines += `<image href="${escapeXml(d.dataUrl)}" x="${xStart}" y="${curY - 10}" width="${maxW}" height="${imgH}" preserveAspectRatio="xMidYMid meet" />`;
     } else if (d.type === 'icon') {
       const cx = zone.x + zone.w / 2;
@@ -347,33 +347,70 @@ function renderZoneContentSvg(zone: SheetZone, fontFamily: string, blank: boolea
     }
   }
 
-  return `<defs><clipPath id="${clipId}"><rect x="${zone.x}" y="${zone.y}" width="${zone.w}" height="${zone.h}" /></clipPath></defs><g clip-path="url(#${clipId})">${lines}</g>`;
+  return `<defs><clipPath id="${clipId}">${buildSvgZoneClipShape(zone)}</clipPath></defs><g clip-path="url(#${clipId})">${lines}</g>`;
 }
 
-export function buildPageSvgString(doc: SheetDocument, page: SheetPage, blank = false): string {
+export function buildPageSvgString(
+  doc: SheetDocument,
+  page: SheetPage,
+  blank = false,
+  inkSaver = false
+): string {
   const geom = getDocumentCanvasGeometry(doc);
-  const theme = PAPER_THEMES[doc.paperTheme] || PAPER_THEMES.crisp;
+  const rawTheme = PAPER_THEMES[doc.paperTheme] || PAPER_THEMES.crisp;
+  const theme = inkSaver && rawTheme.isDark ? PAPER_THEMES.ink_minimal : rawTheme;
   const fontFamily =
-    doc.fontStyle === 'editorial'
+    doc.fontStyle === 'editorial' || doc.fontStyle === 'gothic'
       ? 'Georgia, serif'
       : doc.fontStyle === 'mono'
         ? 'monospace'
         : 'sans-serif';
 
+  const frame: PageFrameStyle = doc.pageFrame ?? rawTheme.recommendedFrame ?? 'none';
+  const frameSvg = buildPageFrameSvgInner(
+    frame,
+    geom.logicalW,
+    geom.logicalH,
+    inkSaver ? '#27272A' : theme.defaultZoneBorder,
+    inkSaver ? '#7F1D1D' : theme.accent
+  );
+
   const body = [...page.zones]
     .sort((a, b) => a.zIndex - b.zIndex)
-    .map((z) => `${renderShapeSvg(z)}\n${renderZoneContentSvg(z, fontFamily, blank)}`)
+    .map((rawZ) => {
+      const z: SheetZone =
+        inkSaver && rawTheme.isDark
+          ? {
+              ...rawZ,
+              style: {
+                ...rawZ.style,
+                bgColor: '#FFFFFF',
+                borderColor: '#27272A',
+                headerBg: '#F4F4F5',
+                textColor: '#18181B',
+              },
+            }
+          : rawZ;
+      return `${renderShapeSvg(z)}\n${renderZoneContentSvg(z, fontFamily, blank)}`;
+    })
     .join('\n');
 
   return `<?xml version="1.0" encoding="UTF-8"?>
 <svg xmlns="http://www.w3.org/2000/svg" width="${geom.physicalW}" height="${geom.physicalH}" viewBox="0 0 ${geom.logicalW} ${geom.logicalH}">
   <rect x="0" y="0" width="${geom.logicalW}" height="${geom.logicalH}" fill="${theme.pageBg}" />
+  ${frameSvg}
   ${body}
 </svg>`;
 }
 
-export function exportPageAsSvg(doc: SheetDocument, page: SheetPage, blank = false, suffix = ''): void {
-  const svg = buildPageSvgString(doc, page, blank);
+export function exportPageAsSvg(
+  doc: SheetDocument,
+  page: SheetPage,
+  blank = false,
+  suffix = '',
+  inkSaver = false
+): void {
+  const svg = buildPageSvgString(doc, page, blank, inkSaver);
   const blob = new Blob([svg], { type: 'image/svg+xml;charset=utf-8' });
   const url = URL.createObjectURL(blob);
   const link = document.createElement('a');
@@ -386,9 +423,15 @@ export function exportPageAsSvg(doc: SheetDocument, page: SheetPage, blank = fal
   URL.revokeObjectURL(url);
 }
 
-export function exportPageAsPng(doc: SheetDocument, page: SheetPage, blank = false, suffix = ''): void {
+export function exportPageAsPng(
+  doc: SheetDocument,
+  page: SheetPage,
+  blank = false,
+  suffix = '',
+  inkSaver = false
+): void {
   const geom = getDocumentCanvasGeometry(doc);
-  const svg = buildPageSvgString(doc, page, blank);
+  const svg = buildPageSvgString(doc, page, blank, inkSaver);
   const svgBlob = new Blob([svg], { type: 'image/svg+xml;charset=utf-8' });
   const url = URL.createObjectURL(svgBlob);
   const img = new Image();
@@ -414,18 +457,18 @@ export function exportPageAsPng(doc: SheetDocument, page: SheetPage, blank = fal
   img.src = url;
 }
 
-export function exportAllPagesAsPng(doc: SheetDocument, blank = false): void {
+export function exportAllPagesAsPng(doc: SheetDocument, blank = false, inkSaver = false): void {
   doc.pages.forEach((p, idx) => {
     setTimeout(() => {
-      exportPageAsPng(doc, p, blank, `-p${idx + 1}`);
+      exportPageAsPng(doc, p, blank, `-p${idx + 1}`, inkSaver);
     }, idx * 240);
   });
 }
 
-export function exportAllPagesAsSvg(doc: SheetDocument, blank = false): void {
+export function exportAllPagesAsSvg(doc: SheetDocument, blank = false, inkSaver = false): void {
   doc.pages.forEach((p, idx) => {
     setTimeout(() => {
-      exportPageAsSvg(doc, p, blank, `-p${idx + 1}`);
+      exportPageAsSvg(doc, p, blank, `-p${idx + 1}`, inkSaver);
     }, idx * 180);
   });
 }

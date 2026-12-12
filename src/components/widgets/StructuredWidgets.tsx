@@ -26,18 +26,18 @@ export const HeaderWidget: React.FC<HeaderWidgetProps> = ({
   };
 
   return (
-    <div className="grid grid-cols-3 gap-x-3 gap-y-1.5">
+    <div className="grid grid-cols-3 gap-x-2.5 gap-y-1">
       {fields.map((field) => {
         const spanCls =
           field.span === 3 ? 'col-span-3' : field.span === 2 ? 'col-span-2' : 'col-span-1';
         return (
-          <div key={field.id} className={`${spanCls} border-b ${borderCls} pb-0.5 group relative`}>
+          <div key={field.id} className={`${spanCls} border-b ${borderCls} pb-[1px] group relative min-w-0`}>
             <div className="flex items-center justify-between">
               <input
                 type="text"
                 value={field.label}
                 onChange={(e) => updateField(field.id, { label: e.target.value })}
-                className={`w-full bg-transparent text-[9px] font-semibold tracking-wide ${mutedCls} focus:outline-none`}
+                className={`w-full bg-transparent text-[9px] font-semibold tracking-wide leading-tight ${mutedCls} focus:outline-none`}
               />
               {isEditMode && (
                 <button
@@ -54,7 +54,7 @@ export const HeaderWidget: React.FC<HeaderWidgetProps> = ({
               value={isBlankPrint ? '' : field.value}
               onChange={(e) => updateField(field.id, { value: e.target.value })}
               placeholder={isBlankPrint ? '' : '—'}
-              className="w-full bg-transparent text-xs font-semibold leading-tight focus:outline-none min-h-[16px]"
+              className="w-full bg-transparent text-[11.5px] font-semibold leading-tight focus:outline-none min-h-[15px]"
             />
           </div>
         );

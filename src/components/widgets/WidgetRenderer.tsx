@@ -131,6 +131,8 @@ export const WidgetRenderer: React.FC<WidgetRendererProps> = ({
       {data.type === 'attributes' && (
         <AttributesWidget
           mode={data.mode}
+          layout={data.layout}
+          columns={data.columns}
           items={data.items}
           isEditMode={isEditMode}
           isDarkPaper={isDarkPaper}

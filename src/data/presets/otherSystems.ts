@@ -440,9 +440,9 @@ export function createBladesDocument(): SheetDocument {
             title: 'Identidade & Playbook',
             shape: 'banner',
             x: 24,
-            y: 20,
+            y: 16,
             w: 746,
-            h: 120,
+            h: 130,
             zIndex: 1,
             style: makeZoneStyle(theme, { borderWidth: 2 }),
             widgets: [
@@ -644,9 +644,9 @@ export function createCyberpunkDocument(): SheetDocument {
             title: 'Registro Night City',
             shape: 'banner',
             x: 24,
-            y: 20,
+            y: 16,
             w: 576,
-            h: 120,
+            h: 130,
             zIndex: 1,
             style: makeZoneStyle(theme, { borderWidth: 2 }),
             widgets: [

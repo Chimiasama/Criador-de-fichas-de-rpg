@@ -8,6 +8,8 @@ const SWADE_DICE = ['d4', 'd6', 'd8', 'd10', 'd12', 'd12+1', 'd12+2'];
 
 interface AttributesWidgetProps {
   mode: AttributeMode;
+  layout?: 'vertical' | 'horizontal';
+  columns?: 2 | 3;
   items: AttributeItem[];
   isEditMode: boolean;
   isDarkPaper: boolean;
@@ -19,6 +21,8 @@ interface AttributesWidgetProps {
 
 export const AttributesWidget: React.FC<AttributesWidgetProps> = ({
   mode,
+  layout = 'vertical',
+  columns,
   items,
   isEditMode,
   isDarkPaper,
@@ -71,14 +75,20 @@ export const AttributesWidget: React.FC<AttributesWidgetProps> = ({
     }
   };
 
+  const isHorizontal = layout === 'horizontal';
+  const horizCols = columns ?? (items.length >= 6 ? 3 : 2);
+  const containerClass = isHorizontal
+    ? `grid gap-1.5 ${horizCols === 3 ? 'grid-cols-2 sm:grid-cols-3' : 'grid-cols-2'}`
+    : 'space-y-1.5';
+
   return (
-    <div className="space-y-1.5">
+    <div className={containerClass}>
       {items.map((item) => {
         const modStr = formatMod(item.value);
         return (
           <div
             key={item.id}
-            className={`group flex items-center justify-between gap-2 py-1 px-1.5 rounded border ${borderCls}`}
+            className={`group flex items-center justify-between gap-1.5 py-1 px-1.5 rounded border ${borderCls}`}
           >
             <div className="min-w-0 flex-1 flex items-center gap-1.5">
               <input

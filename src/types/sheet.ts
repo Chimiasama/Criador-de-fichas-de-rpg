@@ -12,11 +12,54 @@ export type ZoneShape =
 
 export type BorderStyleType = 'solid' | 'dashed' | 'double' | 'none';
 
-export type CornerOrnament = 'none' | 'classic' | 'dossier' | 'tech';
+export type CornerOrnament =
+  | 'none'
+  | 'classic'
+  | 'dossier'
+  | 'tech'
+  | 'gothic'
+  | 'blood'
+  | 'eldritch'
+  | 'deco';
+
+export type PageFrameStyle =
+  | 'none'
+  | 'classic'
+  | 'gothic_gate'
+  | 'blood_horror'
+  | 'eldritch_cthulhu'
+  | 'art_deco'
+  | 'cyber_hud';
 
 export type PrintImposition = 'single' | 'two_up_a4' | 'four_cards_a4';
 
-export type PaperThemeId = 'parchment' | 'crisp' | 'dossier' | 'obsidian' | 'cyber';
+export type PaperThemeId =
+  | 'parchment'
+  | 'crisp'
+  | 'dossier'
+  | 'ink_minimal'
+  | 'horror_light'
+  | 'gothic_iron'
+  | 'eldritch_light'
+  | 'royal_heraldry'
+  | 'cyber_blueprint'
+  | 'obsidian'
+  | 'cyber'
+  | 'abyss_dark';
+
+export type AppThemeId =
+  | 'atelier_pergaminho'
+  | 'estudio_claro'
+  | 'ardosia_noturna'
+  | 'carmesim_vampiro'
+  | 'abismo_cthulhu'
+  | 'oficina_kraft'
+  | 'carta_nautica'
+  | 'terminal_tatico'
+  | 'herbario_musgo'
+  | 'grimorio_sangue'
+  | 'latao_vapor'
+  | 'nanquim_contraste';
 
 export type PaperSizeId = 'a5' | 'a4' | 'a3';
 
@@ -24,7 +67,14 @@ export type PaperOrientation = 'portrait' | 'landscape';
 
 export type PaperScaleMode = 'proportional' | 'expand';
 
-export type SheetFontStyle = 'editorial' | 'modern' | 'mono';
+export type SheetFontStyle = 'editorial' | 'modern' | 'mono' | 'gothic';
+
+export type LayoutVariantId =
+  | 'classic_official'
+  | 'horizontal_top'
+  | 'left_stack'
+  | 'combat_first'
+  | 'three_columns_medallions';
 
 export type RPGSystemId =
   | 'swade'
@@ -141,7 +191,7 @@ export interface AdvanceItem {
 
 export type WidgetData =
   | { type: 'header'; fields: HeaderField[] }
-  | { type: 'attributes'; mode: AttributeMode; items: AttributeItem[] }
+  | { type: 'attributes'; mode: AttributeMode; layout?: 'vertical' | 'horizontal'; columns?: 2 | 3; items: AttributeItem[] }
   | {
       type: 'skills';
       mode: SkillMode;
@@ -225,6 +275,7 @@ export interface SheetDocument {
   systemId: RPGSystemId;
   systemName: string;
   paperTheme: PaperThemeId;
+  pageFrame?: PageFrameStyle;
   paperSize?: PaperSizeId;
   paperOrientation?: PaperOrientation;
   paperScaleMode?: PaperScaleMode;
@@ -233,6 +284,7 @@ export interface SheetDocument {
   fontStyle: SheetFontStyle;
   showGrid: boolean;
   snapToGrid: boolean;
+  autoFitLayout?: boolean;
   pages: SheetPage[];
   updatedAt: number;
 }

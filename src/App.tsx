@@ -1,15 +1,18 @@
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
   ChevronLeft,
   ChevronRight,
   Copy,
+  Droplets,
   Edit3,
   Eraser,
   Eye,
   FileCode2,
   FileImage,
   FolderOpen,
+  LayoutGrid,
   Maximize2,
+  Palette,
   PanelLeft,
   PanelRight,
   Pencil,
@@ -28,9 +31,13 @@ import { LeftToolbox } from './components/studio/LeftToolbox';
 import { MultiAlignAction, RightInspector } from './components/studio/RightInspector';
 import { TemplateGalleryModal } from './components/studio/TemplateGalleryModal';
 import { SYSTEM_PRESETS } from './data/presets';
-import { makeZoneStyle, PAPER_THEMES } from './data/presets/themes';
+import { applyLayoutVariantToPage } from './data/presets/layoutVariants';
+import { APP_THEMES, isDarkPaperTheme, makeZoneStyle, PAPER_THEMES } from './data/presets/themes';
 import {
+  AppThemeId,
   GeometricLayoutTemplate,
+  LayoutVariantId,
+  PaperThemeId,
   PrintImposition,
   SheetDocument,
   SheetPage,
@@ -44,16 +51,27 @@ import {
 } from './types/sheet';
 import { calcSwadeHalfDiePlusTwo, DiceRollResult, rollSwadeTrait } from './utils/dice';
 import { exportAllPagesAsPng, exportPageAsPng, exportPageAsSvg } from './utils/exportImage';
+import {
+  autoFitPageZones,
+  findFreeZoneSlot,
+  resolveCollisionsAroundZone,
+  sanitizeDocumentLayout,
+  scaleZonesToCanvas,
+} from './utils/layoutAutoFit';
 import { getDocumentCanvasGeometry, PAPER_SPECS } from './utils/paper';
 import {
   exportFullBackupJson,
   exportSheetAsJson,
   FullBackupPayload,
   loadActiveSheetId,
+  loadAppTheme,
+  loadInkSaverPrint,
   loadSavedSheets,
   loadUserTemplates,
   saveActiveSheetId,
   saveAllSheets,
+  saveAppTheme,
+  saveInkSaverPrint,
   saveUserTemplates,
   uid,
 } from './utils/storage';
@@ -90,15 +108,20 @@ function getFitZoomForDoc(doc?: SheetDocument): number {
   return Number(Math.max(0.45, Math.min(1.1, available / targetWidth)).toFixed(2));
 }
 
+function sanitizeDoc(doc: SheetDocument): SheetDocument {
+  const geom = getDocumentCanvasGeometry(doc);
+  return sanitizeDocumentLayout(doc, geom.logicalW, geom.logicalH);
+}
+
 function getInitialState(): { sheets: SheetDocument[]; activeId: string; userTemplates: UserTemplate[] } {
-  const saved = loadSavedSheets();
+  const saved = loadSavedSheets().map(sanitizeDoc);
   const userTemplates = loadUserTemplates();
   if (saved.length > 0) {
     const activeSaved = loadActiveSheetId();
     const match = saved.find((s) => s.id === activeSaved);
     return { sheets: saved, activeId: match ? match.id : saved[0].id, userTemplates };
   }
-  const swade = SYSTEM_PRESETS[0].createDocument();
+  const swade = sanitizeDoc(SYSTEM_PRESETS[0].createDocument());
   return { sheets: [swade], activeId: swade.id, userTemplates };
 }
 
@@ -132,6 +155,9 @@ export default function App() {
   const [copiedStyle, setCopiedStyle] = useState<ZoneStyle | null>(null);
   const [copiedZones, setCopiedZones] = useState<SheetZone[]>([]);
   const [blankPrint, setBlankPrint] = useState<boolean>(false);
+  const [inkSaverPrint, setInkSaverPrint] = useState<boolean>(() => loadInkSaverPrint());
+  const [appTheme, setAppTheme] = useState<AppThemeId>(() => loadAppTheme());
+  const [appThemeMenuOpen, setAppThemeMenuOpen] = useState<boolean>(false);
   const [galleryOpen, setGalleryOpen] = useState<boolean>(false);
   const [quickAddZoneId, setQuickAddZoneId] = useState<string | null>(null);
   const [lastRoll, setLastRoll] = useState<DiceRollResult | null>(null);
@@ -230,9 +256,27 @@ export default function App() {
     return { swadePenalty: wounds + fatigue, benniesAvailable: bennies };
   }, [activeDoc]);
 
+  // Debounced localStorage persistence so live edits/sliders never drop frames
   useEffect(() => {
-    saveAllSheets(sheets);
+    const timer = window.setTimeout(() => {
+      saveAllSheets(sheets);
+    }, 350);
+    return () => window.clearTimeout(timer);
   }, [sheets]);
+
+  useEffect(() => {
+    const flushNow = () => saveAllSheets(sheetsRef.current);
+    const onVisibility = () => {
+      if (document.visibilityState === 'hidden') flushNow();
+    };
+    window.addEventListener('beforeunload', flushNow);
+    document.addEventListener('visibilitychange', onVisibility);
+    return () => {
+      flushNow();
+      window.removeEventListener('beforeunload', flushNow);
+      document.removeEventListener('visibilitychange', onVisibility);
+    };
+  }, []);
 
   useEffect(() => {
     saveUserTemplates(userTemplates);
@@ -241,6 +285,14 @@ export default function App() {
   useEffect(() => {
     saveActiveSheetId(activeSheetId);
   }, [activeSheetId]);
+
+  useEffect(() => {
+    saveAppTheme(appTheme);
+  }, [appTheme]);
+
+  useEffect(() => {
+    saveInkSaverPrint(inkSaverPrint);
+  }, [inkSaverPrint]);
 
   const updateActiveDoc = useCallback(
     (updater: (doc: SheetDocument) => SheetDocument, recordHistory = false) => {
@@ -287,6 +339,10 @@ export default function App() {
     isTransformingRef.current = true;
     pushHistorySnapshot();
   }, [pushHistorySnapshot]);
+
+  const handleEndTransform = useCallback(() => {
+    isTransformingRef.current = false;
+  }, []);
 
   const handleDuplicateSelectedZones = useCallback(() => {
     if (selectedZoneIds.length === 0) return;
@@ -346,10 +402,33 @@ export default function App() {
 
       if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'v' && copiedZones.length > 0) {
         e.preventDefault();
-        const clones = copiedZones.map((cz, i) =>
-          cloneZoneFresh(cz, 20 + i * 8, 20 + i * 8, activeGeom.logicalW, activeGeom.logicalH)
-        );
-        updateActivePage((page) => ({ ...page, zones: [...page.zones, ...clones] }), true);
+        const shouldAutoFit = activeDoc.autoFitLayout !== false;
+        let rollingZones = [...activePage.zones];
+        const clones: SheetZone[] = copiedZones.map((cz, i) => {
+          const cloned = cloneZoneFresh(cz, 20 + i * 8, 20 + i * 8, activeGeom.logicalW, activeGeom.logicalH);
+          if (shouldAutoFit) {
+            const slot = findFreeZoneSlot(
+              rollingZones,
+              cloned.w,
+              cloned.h,
+              cloned.shape,
+              activeGeom.logicalW,
+              activeGeom.logicalH,
+              cloned.x,
+              cloned.y
+            );
+            cloned.x = slot.x;
+            cloned.y = slot.y;
+            cloned.w = slot.w;
+            cloned.h = slot.h;
+          }
+          rollingZones.push(cloned);
+          return cloned;
+        });
+        const finalZones = shouldAutoFit
+          ? autoFitPageZones(rollingZones, activeGeom.logicalW, activeGeom.logicalH, 10, 16, false)
+          : rollingZones;
+        updateActivePage((page) => ({ ...page, zones: finalZones }), true);
         setSelectedZoneIds(clones.map((c) => c.id));
         setSelectedWidgetId(null);
         return;
@@ -415,9 +494,13 @@ export default function App() {
     const isCoordOnly = keys.length > 0 && keys.every((k) => k === 'x' || k === 'y' || k === 'w' || k === 'h');
     const isMoveOnly = keys.length > 0 && keys.every((k) => k === 'x' || k === 'y');
 
+    const isThrottledField =
+      keys.length === 1 &&
+      (keys[0] === 'widgets' || keys[0] === 'contentScale' || keys[0] === 'title');
+
     if (isCoordOnly && isTransformingRef.current) {
       // Snapshot already captured via handleBeginTransform
-    } else if (patch.widgets && keys.length === 1) {
+    } else if (isThrottledField) {
       const now = Date.now();
       if (now - lastWidgetHistoryAtRef.current > 650) {
         pushHistorySnapshot();
@@ -466,24 +549,29 @@ export default function App() {
         }
       }
 
-      let nextPages = doc.pages.map((p, idx) =>
-        idx === safePageIndex
-          ? {
-              ...p,
-              zones: p.zones.map((z) => {
-                if (z.id === zoneId) return { ...z, ...patch };
-                if (applyGroupMove && selectedZoneIds.includes(z.id) && !z.locked) {
-                  return {
-                    ...z,
-                    x: Math.max(0, Math.min(activeGeom.logicalW - z.w, z.x + moveDx)),
-                    y: Math.max(0, Math.min(activeGeom.logicalH - z.h, z.y + moveDy)),
-                  };
-                }
-                return z;
-              }),
-            }
-          : p
-      );
+      const docGeom = getDocumentCanvasGeometry(doc);
+      let nextPages = doc.pages.map((p, idx) => {
+        if (idx !== safePageIndex) return p;
+        let nextZones = p.zones.map((z) => {
+          if (z.id === zoneId) return { ...z, ...patch };
+          if (applyGroupMove && selectedZoneIds.includes(z.id) && !z.locked) {
+            return {
+              ...z,
+              x: Math.max(0, Math.min(docGeom.logicalW - z.w, z.x + moveDx)),
+              y: Math.max(0, Math.min(docGeom.logicalH - z.h, z.y + moveDy)),
+            };
+          }
+          return z;
+        });
+
+        if (doc.autoFitLayout !== false && (isCoordOnly || patch.shape !== undefined)) {
+          nextZones = applyGroupMove
+            ? autoFitPageZones(nextZones, docGeom.logicalW, docGeom.logicalH, 10, 16, false, zoneId)
+            : resolveCollisionsAroundZone(nextZones, zoneId, docGeom.logicalW, docGeom.logicalH, 10, 16);
+        }
+
+        return { ...p, zones: nextZones };
+      });
 
       // Sync D&D 3.5 / 5e / Tormenta20 skill misc modifiers across all pages when attributes change
       if (Object.keys(modDeltas).length > 0) {
@@ -708,9 +796,33 @@ export default function App() {
   const handleDuplicateZone = (zoneId: string) => {
     const src = activePage.zones.find((z) => z.id === zoneId);
     if (!src) return;
-    const copy = cloneZoneFresh(src, 24, 24, activeGeom.logicalW, activeGeom.logicalH);
+    const slot = findFreeZoneSlot(
+      activePage.zones,
+      src.w,
+      src.h,
+      src.shape,
+      activeGeom.logicalW,
+      activeGeom.logicalH,
+      src.x + 24,
+      src.y + 24
+    );
+    const copy = cloneZoneFresh(src, 0, 0, activeGeom.logicalW, activeGeom.logicalH);
+    copy.x = slot.x;
+    copy.y = slot.y;
+    copy.w = slot.w;
+    copy.h = slot.h;
     copy.title = `${src.title} (Cópia)`;
-    updateActivePage((page) => ({ ...page, zones: [...page.zones, copy] }), true);
+    updateActivePage(
+      (page) => {
+        const added = [...page.zones, copy];
+        const finalZones =
+          activeDoc.autoFitLayout !== false
+            ? resolveCollisionsAroundZone(added, copy.id, activeGeom.logicalW, activeGeom.logicalH)
+            : added;
+        return { ...page, zones: finalZones };
+      },
+      true
+    );
     setSelectedZoneIds([copy.id]);
   };
 
@@ -750,9 +862,16 @@ export default function App() {
       shape === 'hexagon' ||
       shape === 'octagon' ||
       shape === 'shield';
-    const w = shape === 'banner' ? 560 : isRound ? 200 : 280;
-    const h = shape === 'banner' ? 120 : isRound ? 200 : 240;
-    const offset = (activePage.zones.length % 6) * 20;
+    const w = shape === 'banner' ? Math.min(560, activeGeom.logicalW - 40) : isRound ? 190 : 260;
+    const h = shape === 'banner' ? 118 : isRound ? 190 : 220;
+    const slot = findFreeZoneSlot(
+      activePage.zones,
+      w,
+      h,
+      shape,
+      activeGeom.logicalW,
+      activeGeom.logicalH
+    );
     const titleMap: Record<ZoneShape, string> = {
       circle: 'Círculo',
       doubleCircle: 'Círculo Duplo',
@@ -769,10 +888,10 @@ export default function App() {
       id: uid('zone'),
       title: titleMap[shape] || 'Zona',
       shape,
-      x: 40 + offset,
-      y: 40 + offset,
-      w,
-      h,
+      x: slot.x,
+      y: slot.y,
+      w: slot.w,
+      h: slot.h,
       zIndex: activePage.zones.length + 1,
       style: makeZoneStyle(activeDoc.paperTheme, {
         titleAlign: isRound ? 'center' : 'left',
@@ -780,7 +899,19 @@ export default function App() {
       }),
       widgets: [],
     };
-    updateActivePage((page) => ({ ...page, zones: [...page.zones, newZone] }), true);
+    updateActivePage(
+      (page) => {
+        const next = [...page.zones, newZone];
+        return {
+          ...page,
+          zones:
+            activeDoc.autoFitLayout !== false
+              ? resolveCollisionsAroundZone(next, newZone.id, activeGeom.logicalW, activeGeom.logicalH)
+              : next,
+        };
+      },
+      true
+    );
     setSelectedZoneIds([newZone.id]);
     setSelectedWidgetId(null);
     setMode('edit');
@@ -788,61 +919,99 @@ export default function App() {
   };
 
   const handleAddThreeCircles = () => {
-    const baseStyle = makeZoneStyle(activeDoc.paperTheme, { titleAlign: 'center', padding: 16 });
-    const bottomY = Math.max(40, activeGeom.logicalH - 220);
-    const circles: SheetZone[] = [
-      {
-        id: uid('zone'),
-        title: 'Círculo 1',
-        shape: 'circle',
-        x: 44,
-        y: bottomY,
-        w: 198,
-        h: 198,
-        zIndex: 3,
-        style: baseStyle,
-        widgets: [],
+    const baseStyle = makeZoneStyle(activeDoc.paperTheme, { titleAlign: 'center', padding: 14 });
+    const side = Math.min(198, Math.max(110, Math.floor((activeGeom.logicalW - 96) / 3)));
+    const gapX = Math.max(16, Math.floor((activeGeom.logicalW - side * 3 - 48) / 2));
+    const startX = Math.max(20, Math.round((activeGeom.logicalW - (side * 3 + gapX * 2)) / 2));
+    const bottomY = Math.max(24, activeGeom.logicalH - side - 22);
+    const circles: SheetZone[] = [0, 1, 2].map((i) => ({
+      id: uid('zone'),
+      title: `Círculo ${i + 1}`,
+      shape: 'circle',
+      x: startX + i * (side + gapX),
+      y: bottomY,
+      w: side,
+      h: side,
+      zIndex: 3,
+      style: baseStyle,
+      widgets: [],
+    }));
+    updateActivePage(
+      (page) => {
+        const combined = [...page.zones, ...circles];
+        return {
+          ...page,
+          zones:
+            activeDoc.autoFitLayout !== false
+              ? autoFitPageZones(combined, activeGeom.logicalW, activeGeom.logicalH, 10, 16, false, circles[0].id)
+              : combined,
+        };
       },
-      {
-        id: uid('zone'),
-        title: 'Círculo 2',
-        shape: 'circle',
-        x: Math.round(activeGeom.logicalW / 2 - 99),
-        y: bottomY,
-        w: 198,
-        h: 198,
-        zIndex: 3,
-        style: baseStyle,
-        widgets: [],
-      },
-      {
-        id: uid('zone'),
-        title: 'Círculo 3',
-        shape: 'circle',
-        x: Math.max(44, activeGeom.logicalW - 242),
-        y: bottomY,
-        w: 198,
-        h: 198,
-        zIndex: 3,
-        style: baseStyle,
-        widgets: [],
-      },
-    ];
-    updateActivePage((page) => ({ ...page, zones: [...page.zones, ...circles] }), true);
+      true
+    );
     setSelectedZoneIds([circles[0].id]);
     setMobileLeftOpen(false);
   };
 
   const handleApplyLayoutTemplate = (tpl: GeometricLayoutTemplate) => {
-    const newZones: SheetZone[] = tpl.zones.map((z) => ({
+    const rawZones: SheetZone[] = tpl.zones.map((z) => ({
       ...JSON.parse(JSON.stringify(z)),
       id: uid('zone'),
     }));
-    updateActivePage((page) => ({ ...page, zones: newZones }), true);
+    const fittedZones = scaleZonesToCanvas(
+      rawZones,
+      794,
+      1123,
+      activeGeom.logicalW,
+      activeGeom.logicalH
+    );
+    updateActivePage((page) => ({ ...page, zones: fittedZones }), true);
     setSelectedZoneIds([]);
     setSelectedWidgetId(null);
     setMobileLeftOpen(false);
   };
+
+  const handleAutoFitPage = useCallback(() => {
+    updateActivePage(
+      (page) => ({
+        ...page,
+        zones: autoFitPageZones(
+          page.zones,
+          activeGeom.logicalW,
+          activeGeom.logicalH,
+          10,
+          16,
+          true
+        ),
+      }),
+      true
+    );
+  }, [activeGeom.logicalH, activeGeom.logicalW, updateActivePage]);
+
+  const handleApplySystemLayout = useCallback(
+    (variantId: LayoutVariantId) => {
+      const matchedPreset = SYSTEM_PRESETS.find((p) => p.id === activeDoc.systemId);
+      const canonicalDoc =
+        variantId === 'classic_official' && matchedPreset
+          ? matchedPreset.createDocument()
+          : undefined;
+      updateActivePage(
+        (page) =>
+          applyLayoutVariantToPage(
+            page,
+            variantId,
+            activeGeom.logicalW,
+            activeGeom.logicalH,
+            canonicalDoc
+          ),
+        true
+      );
+      setSelectedZoneIds([]);
+      setSelectedWidgetId(null);
+      setMobileLeftOpen(false);
+    },
+    [activeDoc.systemId, activeGeom.logicalH, activeGeom.logicalW, updateActivePage]
+  );
 
   const handleAddWidget = (title: string, data: WidgetData, targetZoneId?: string) => {
     const widget: SheetWidget = { id: uid('w'), title, showTitle: false, data };
@@ -870,23 +1039,31 @@ export default function App() {
         : data.type === 'header'
           ? 'banner'
           : 'rectangle';
-    const w = shape === 'circle' ? 210 : shape === 'banner' ? 540 : 300;
+    const w = shape === 'circle' ? 200 : shape === 'banner' ? Math.min(540, activeGeom.logicalW - 40) : 280;
     const h =
       shape === 'circle'
-        ? 210
+        ? 200
         : shape === 'banner'
-          ? 124
+          ? 120
           : data.type === 'divider'
             ? 84
-            : 260;
+            : 240;
+    const slot = findFreeZoneSlot(
+      activePage.zones,
+      w,
+      h,
+      shape,
+      activeGeom.logicalW,
+      activeGeom.logicalH
+    );
     const newZone: SheetZone = {
       id: uid('zone'),
       title,
       shape,
-      x: 48,
-      y: 48,
-      w,
-      h,
+      x: slot.x,
+      y: slot.y,
+      w: slot.w,
+      h: slot.h,
       zIndex: activePage.zones.length + 1,
       style: makeZoneStyle(activeDoc.paperTheme, {
         titleAlign: shape === 'circle' ? 'center' : 'left',
@@ -894,13 +1071,28 @@ export default function App() {
       }),
       widgets: [widget],
     };
-    updateActivePage((page) => ({ ...page, zones: [...page.zones, newZone] }), true);
+    updateActivePage(
+      (page) => {
+        const next = [...page.zones, newZone];
+        return {
+          ...page,
+          zones:
+            activeDoc.autoFitLayout !== false
+              ? resolveCollisionsAroundZone(next, newZone.id, activeGeom.logicalW, activeGeom.logicalH)
+              : next,
+        };
+      },
+      true
+    );
     setSelectedZoneIds([newZone.id]);
     setSelectedWidgetId(widget.id);
     setMobileLeftOpen(false);
   };
 
   const handleUpdateWidget = (zoneId: string, widgetId: string, patch: Partial<SheetWidget>) => {
+    const now = Date.now();
+    const shouldRecord = now - lastWidgetHistoryAtRef.current > 600;
+    if (shouldRecord) lastWidgetHistoryAtRef.current = now;
     updateActivePage(
       (page) => ({
         ...page,
@@ -910,18 +1102,61 @@ export default function App() {
             : z
         ),
       }),
-      true
+      shouldRecord
     );
   };
 
-  const handleCreateFromPreset = (preset: SystemPresetInfo) => {
-    const newDoc = preset.createDocument();
-    setSheets((prev) => [newDoc, ...prev]);
-    setActiveSheetId(newDoc.id);
+  const handleCreateFromPreset = (
+    preset: SystemPresetInfo,
+    layoutVariant: LayoutVariantId = 'classic_official',
+    themeOverride: PaperThemeId | 'preset_default' = 'preset_default'
+  ) => {
+    let newDoc = preset.createDocument();
+
+    if (themeOverride !== 'preset_default' && themeOverride !== newDoc.paperTheme) {
+      const nextTheme = PAPER_THEMES[themeOverride];
+      if (nextTheme) {
+        newDoc = {
+          ...newDoc,
+          paperTheme: themeOverride,
+          pageFrame: nextTheme.recommendedFrame,
+          pages: newDoc.pages.map((p) => ({
+            ...p,
+            zones: p.zones.map((z) => ({
+              ...z,
+              style: {
+                ...z.style,
+                bgColor: nextTheme.defaultZoneBg,
+                borderColor: nextTheme.defaultZoneBorder,
+                headerBg: nextTheme.headerBg,
+                textColor: nextTheme.defaultText,
+                cornerOrnament: nextTheme.recommendedCorner,
+              },
+            })),
+          })),
+        };
+      }
+    }
+
+    if (layoutVariant !== 'classic_official' && newDoc.pages.length > 0) {
+      const docGeom = getDocumentCanvasGeometry(newDoc);
+      newDoc = {
+        ...newDoc,
+        pages: newDoc.pages.map((p, idx) =>
+          idx === 0
+            ? applyLayoutVariantToPage(p, layoutVariant, docGeom.logicalW, docGeom.logicalH)
+            : p
+        ),
+      };
+    }
+
+    const finalDoc = sanitizeDoc(newDoc);
+    setSheets((prev) => [finalDoc, ...prev]);
+    setActiveSheetId(finalDoc.id);
     setActivePageIndex(0);
     setSelectedZoneIds([]);
     setSelectedWidgetId(null);
-    setZoom(getFitZoomForDoc(newDoc));
+    setZoom(getFitZoomForDoc(finalDoc));
   };
 
   const handleQuickSystemSwitch = (presetId: string) => {
@@ -952,12 +1187,12 @@ export default function App() {
   };
 
   const handleCreateFromUserTemplate = (tpl: UserTemplate) => {
-    const clone: SheetDocument = {
+    const clone: SheetDocument = sanitizeDoc({
       ...JSON.parse(JSON.stringify(tpl.document)),
       id: uid('sheet'),
       name: tpl.name.replace(/ \(Modelo\)$/, ''),
       updatedAt: Date.now(),
-    };
+    });
     setSheets((prev) => [clone, ...prev]);
     setActiveSheetId(clone.id);
     setActivePageIndex(0);
@@ -973,8 +1208,9 @@ export default function App() {
   const handleImportFullBackup = (backup: FullBackupPayload) => {
     if (!Array.isArray(backup.sheets) || backup.sheets.length === 0) return;
     pushHistorySnapshot();
-    setSheets(backup.sheets);
-    setActiveSheetId(backup.sheets[0].id);
+    const cleaned = backup.sheets.map(sanitizeDoc);
+    setSheets(cleaned);
+    setActiveSheetId(cleaned[0].id);
     setActivePageIndex(0);
     setSelectedZoneIds([]);
     setSelectedWidgetId(null);
@@ -1055,13 +1291,25 @@ export default function App() {
   };
 
   const handleInspectorDocUpdate = (patch: Partial<SheetDocument>) => {
+    const keys = Object.keys(patch);
+    const isScaleOnly = keys.length === 1 && keys[0] === 'contentScale';
+    let shouldRecord = true;
+    if (isScaleOnly) {
+      const now = Date.now();
+      shouldRecord = now - lastWidgetHistoryAtRef.current > 600;
+      if (shouldRecord) lastWidgetHistoryAtRef.current = now;
+    }
+
     updateActiveDoc((doc) => {
+      const oldGeom = getDocumentCanvasGeometry(doc);
+      let nextDoc: SheetDocument = { ...doc, ...patch };
+
       if (patch.paperTheme && patch.paperTheme !== doc.paperTheme) {
         const nextTheme = PAPER_THEMES[patch.paperTheme];
-        return {
-          ...doc,
-          ...patch,
-          pages: doc.pages.map((p) => ({
+        nextDoc = {
+          ...nextDoc,
+          pageFrame: patch.pageFrame ?? nextTheme.recommendedFrame,
+          pages: nextDoc.pages.map((p) => ({
             ...p,
             zones: p.zones.map((z) => ({
               ...z,
@@ -1071,13 +1319,38 @@ export default function App() {
                 borderColor: nextTheme.defaultZoneBorder,
                 headerBg: nextTheme.headerBg,
                 textColor: nextTheme.defaultText,
+                cornerOrnament: nextTheme.recommendedCorner,
               },
             })),
           })),
         };
       }
-      return { ...doc, ...patch };
-    }, true);
+
+      const nextGeom = getDocumentCanvasGeometry(nextDoc);
+      const canvasChanged =
+        oldGeom.logicalW !== nextGeom.logicalW || oldGeom.logicalH !== nextGeom.logicalH;
+      const turnedOnAutoFit = patch.autoFitLayout === true && doc.autoFitLayout === false;
+
+      if (canvasChanged) {
+        nextDoc = {
+          ...nextDoc,
+          pages: nextDoc.pages.map((p) => ({
+            ...p,
+            zones: scaleZonesToCanvas(
+              p.zones,
+              oldGeom.logicalW,
+              oldGeom.logicalH,
+              nextGeom.logicalW,
+              nextGeom.logicalH
+            ),
+          })),
+        };
+      } else if (turnedOnAutoFit) {
+        nextDoc = sanitizeDocumentLayout(nextDoc, nextGeom.logicalW, nextGeom.logicalH);
+      }
+
+      return nextDoc;
+    }, shouldRecord);
   };
 
   const activePaperSpec = PAPER_SPECS[activeDoc.paperSize || 'a4'];
@@ -1089,23 +1362,41 @@ export default function App() {
         ? 'A4 portrait'
         : activeGeom.cssPageSize;
 
+  const appThemeCfg = APP_THEMES[appTheme] || APP_THEMES.atelier_pergaminho;
+  const appThemeVars = {
+    '--app-canvas': appThemeCfg.canvasBg,
+    '--app-panel': appThemeCfg.panelBg,
+    '--app-header': appThemeCfg.headerBg,
+    '--app-surface': appThemeCfg.surfaceBg,
+    '--app-surface-muted': appThemeCfg.surfaceMutedBg,
+    '--app-border': appThemeCfg.border,
+    '--app-text': appThemeCfg.text,
+    '--app-muted': appThemeCfg.mutedText,
+    '--app-accent': appThemeCfg.accent,
+    '--app-accent-text': appThemeCfg.accentText,
+    colorScheme: appThemeCfg.isDark ? 'dark' : 'light',
+  } as React.CSSProperties;
+
   return (
-    <div className="h-screen w-screen flex flex-col overflow-hidden bg-[#EDEAE2] text-stone-900">
+    <div
+      style={appThemeVars}
+      className="h-screen w-screen flex flex-col overflow-hidden studio-canvas"
+    >
       {/* Dynamic @page physical size for browser Print / PDF export */}
       <style media="print">{`@page { size: ${effectiveCssPageSize}; margin: 0; }`}</style>
 
       {/* Top Bar (3-zone contract) */}
-      <header className="h-14 shrink-0 bg-white border-b border-stone-300/90 px-3 sm:px-5 flex items-center justify-between gap-3 sm:gap-6 no-print">
-        <span className="text-base sm:text-lg font-bold tracking-tight text-stone-900 font-display whitespace-nowrap shrink-0">
+      <header className="h-14 shrink-0 studio-header border-b px-3 sm:px-5 flex items-center justify-between gap-2 sm:gap-4 no-print relative z-30">
+        <span className="text-base sm:text-lg font-bold tracking-tight font-display whitespace-nowrap shrink-0">
           Forja de Fichas
         </span>
 
-        <nav className="hidden md:flex items-center gap-5 text-sm font-medium text-stone-600">
+        <nav className="hidden md:flex items-center gap-4 text-sm font-medium studio-muted">
           <button
             type="button"
             onClick={() => handleQuickSystemSwitch('swade')}
-            className={`hover:text-stone-950 transition-colors whitespace-nowrap shrink-0 ${
-              activeDoc.systemId === 'swade' ? 'text-[#B43E2B] font-semibold underline underline-offset-4' : ''
+            className={`hover:opacity-100 transition-colors whitespace-nowrap shrink-0 ${
+              activeDoc.systemId === 'swade' ? 'studio-accent-text font-semibold underline underline-offset-4' : ''
             }`}
           >
             SWADE
@@ -1113,8 +1404,8 @@ export default function App() {
           <button
             type="button"
             onClick={() => handleQuickSystemSwitch('dnd35')}
-            className={`hover:text-stone-950 transition-colors whitespace-nowrap shrink-0 ${
-              activeDoc.systemId === 'dnd35' ? 'text-[#B43E2B] font-semibold underline underline-offset-4' : ''
+            className={`hover:opacity-100 transition-colors whitespace-nowrap shrink-0 ${
+              activeDoc.systemId === 'dnd35' ? 'studio-accent-text font-semibold underline underline-offset-4' : ''
             }`}
           >
             D&D 3.5 OGL
@@ -1122,27 +1413,115 @@ export default function App() {
           <button
             type="button"
             onClick={() => setGalleryOpen(true)}
-            className="hover:text-stone-950 transition-colors whitespace-nowrap shrink-0"
+            className="hover:opacity-100 transition-colors whitespace-nowrap shrink-0"
           >
             Modelos & Fichas
           </button>
           <button
             type="button"
             onClick={() => exportSheetAsJson(activeDoc)}
-            className="hover:text-stone-950 transition-colors whitespace-nowrap shrink-0"
+            className="hover:opacity-100 transition-colors whitespace-nowrap shrink-0"
           >
             Exportar JSON
           </button>
         </nav>
 
         <div className="flex items-center gap-1.5 shrink-0">
+          {/* 12 App Themes Picker */}
+          <div className="relative">
+            <button
+              type="button"
+              onClick={() => setAppThemeMenuOpen((v) => !v)}
+              className="flex items-center gap-1.5 px-2.5 py-2 rounded-lg border studio-surface text-xs font-semibold transition-colors whitespace-nowrap shrink-0 hover:ring-1 hover:ring-[var(--app-accent)]"
+              title="Escolher entre os 12 temas visuais do aplicativo"
+            >
+              <Palette className="w-3.5 h-3.5 studio-accent-text" />
+              <span className="hidden xl:inline">Tema App</span>
+            </button>
+
+            {appThemeMenuOpen && (
+              <>
+                <div
+                  onClick={() => setAppThemeMenuOpen(false)}
+                  className="fixed inset-0 z-40"
+                />
+                <div className="absolute right-0 mt-1.5 w-72 studio-panel border rounded-xl shadow-2xl p-2.5 z-50 space-y-1.5 max-h-[75vh] overflow-y-auto">
+                  <div className="flex items-center justify-between px-1 pb-1 border-b studio-border">
+                    <span className="text-xs font-bold">Temas do Aplicativo (12)</span>
+                    <button
+                      type="button"
+                      onClick={() => setAppThemeMenuOpen(false)}
+                      className="text-[11px] studio-muted hover:opacity-100"
+                    >
+                      Fechar
+                    </button>
+                  </div>
+                  <div className="grid grid-cols-1 gap-1">
+                    {(Object.keys(APP_THEMES) as AppThemeId[]).map((tid) => {
+                      const t = APP_THEMES[tid];
+                      const active = appTheme === tid;
+                      return (
+                        <button
+                          key={tid}
+                          type="button"
+                          onClick={() => {
+                            setAppTheme(tid);
+                            setAppThemeMenuOpen(false);
+                          }}
+                          className={`flex items-center justify-between px-2.5 py-1.5 rounded-lg border text-left transition-all ${
+                            active
+                              ? 'studio-surface ring-2 ring-[var(--app-accent)]'
+                              : 'studio-input opacity-90 hover:opacity-100'
+                          }`}
+                        >
+                          <div className="min-w-0 pr-2">
+                            <div className="text-[11.5px] font-semibold truncate">{t.name}</div>
+                            <div className="text-[9.5px] studio-muted truncate">{t.subtitle}</div>
+                          </div>
+                          <span className="flex items-center gap-1 shrink-0">
+                            <span
+                              className="w-3.5 h-3.5 rounded-full border border-black/25"
+                              style={{ backgroundColor: t.canvasBg }}
+                            />
+                            <span
+                              className="w-3.5 h-3.5 rounded-full border border-black/25"
+                              style={{ backgroundColor: t.accent }}
+                            />
+                          </span>
+                        </button>
+                      );
+                    })}
+                  </div>
+                </div>
+              </>
+            )}
+          </div>
+
+          <button
+            type="button"
+            onClick={() => setInkSaverPrint((v) => !v)}
+            className={`hidden sm:flex items-center gap-1 px-2.5 py-2 rounded-lg border text-xs font-semibold transition-colors whitespace-nowrap shrink-0 ${
+              inkSaverPrint
+                ? 'studio-accent-btn'
+                : 'studio-surface hover:ring-1 hover:ring-[var(--app-accent)]'
+            }`}
+            title={
+              isDarkPaperTheme(activeDoc.paperTheme)
+                ? 'Converte automaticamente fichas escuras em fundo branco econômico ao imprimir/exportar PDF'
+                : 'Modo Econômico de Tinta na impressão/exportação'
+            }
+          >
+            <Droplets className="w-3.5 h-3.5" />
+            <span className="hidden lg:inline">Tinta Econ.</span>
+          </button>
+
           <button
             type="button"
             onClick={() => setBlankPrint((v) => !v)}
             className={`hidden sm:flex items-center gap-1 px-2.5 py-2 rounded-lg border text-xs font-semibold transition-colors whitespace-nowrap shrink-0 ${
               blankPrint
-                ? 'bg-amber-50 border-[#B43E2B] text-[#B43E2B]'
-                : 'bg-white border-stone-300 text-stone-700 hover:border-stone-400'
+                ? 'studio-accent-btn'
+                : 'studio-surface hover:ring-1 hover:ring-[var(--app-accent)]'
             }`}
             title="Alternar ficha virgem (esconde valores preenchidos para imprimir e escrever a lápis)"
           >
@@ -1152,8 +1531,8 @@ export default function App() {
 
           <button
             type="button"
-            onClick={() => exportPageAsPng(activeDoc, activePage, blankPrint)}
-            className="hidden sm:flex items-center gap-1 px-2.5 py-2 rounded-lg border border-stone-300 bg-white hover:bg-stone-50 text-stone-700 text-xs font-semibold transition-colors whitespace-nowrap shrink-0"
+            onClick={() => exportPageAsPng(activeDoc, activePage, blankPrint, '', inkSaverPrint)}
+            className="hidden sm:flex items-center gap-1 px-2.5 py-2 rounded-lg border studio-surface hover:ring-1 hover:ring-[var(--app-accent)] text-xs font-semibold transition-colors whitespace-nowrap shrink-0"
             title="Exportar página atual como imagem PNG em alta resolução (offline)"
           >
             <FileImage className="w-3.5 h-3.5" />
@@ -1162,8 +1541,8 @@ export default function App() {
 
           <button
             type="button"
-            onClick={() => exportPageAsSvg(activeDoc, activePage, blankPrint)}
-            className="hidden lg:flex items-center gap-1 px-2.5 py-2 rounded-lg border border-stone-300 bg-white hover:bg-stone-50 text-stone-700 text-xs font-semibold transition-colors whitespace-nowrap shrink-0"
+            onClick={() => exportPageAsSvg(activeDoc, activePage, blankPrint, '', inkSaverPrint)}
+            className="hidden lg:flex items-center gap-1 px-2.5 py-2 rounded-lg border studio-surface hover:ring-1 hover:ring-[var(--app-accent)] text-xs font-semibold transition-colors whitespace-nowrap shrink-0"
             title="Exportar página atual como vetor SVG editável (offline)"
           >
             <FileCode2 className="w-3.5 h-3.5" />
@@ -1173,7 +1552,7 @@ export default function App() {
           <button
             type="button"
             onClick={() => window.print()}
-            className="flex items-center gap-1.5 px-3 sm:px-4 py-2 rounded-lg bg-[#B43E2B] hover:bg-[#993221] text-white text-xs font-semibold transition-colors whitespace-nowrap shrink-0"
+            className="flex items-center gap-1.5 px-3 sm:px-4 py-2 rounded-lg studio-accent-btn hover:opacity-90 text-xs font-semibold transition-opacity whitespace-nowrap shrink-0"
           >
             <Printer className="w-3.5 h-3.5" />
             <span>Imprimir / PDF</span>
@@ -1182,15 +1561,15 @@ export default function App() {
       </header>
 
       {/* Secondary Workspace Toolbar — Responsive Wrap, Zero Overlap */}
-      <div className="shrink-0 bg-[#F7F5F0] border-b border-stone-300/80 px-3 sm:px-4 py-2 flex flex-wrap items-center justify-between gap-2 no-print">
+      <div className="shrink-0 studio-panel border-b px-3 sm:px-4 py-2 flex flex-wrap items-center justify-between gap-2 no-print">
         {/* Left Group: Mode Switch + Undo/Redo + Mobile Drawers + Active Sheet Title */}
         <div className="flex flex-wrap items-center gap-2 min-w-0">
-          <div className="flex items-center gap-1 p-0.5 bg-stone-200/80 rounded-lg shrink-0">
+          <div className="flex items-center gap-1 p-0.5 studio-surface-muted rounded-lg shrink-0">
             <button
               type="button"
               onClick={() => setMode('edit')}
               className={`flex items-center gap-1 px-2.5 py-1 rounded-md text-xs font-semibold transition-colors whitespace-nowrap shrink-0 ${
-                mode === 'edit' ? 'bg-white text-stone-900 shadow-xs' : 'text-stone-600 hover:text-stone-900'
+                mode === 'edit' ? 'studio-surface shadow-xs' : 'studio-muted hover:opacity-100'
               }`}
             >
               <Edit3 className="w-3.5 h-3.5" />
@@ -1206,7 +1585,7 @@ export default function App() {
                 setMobileRightOpen(false);
               }}
               className={`flex items-center gap-1 px-2.5 py-1 rounded-md text-xs font-semibold transition-colors whitespace-nowrap shrink-0 ${
-                mode === 'play' ? 'bg-white text-stone-900 shadow-xs' : 'text-stone-600 hover:text-stone-900'
+                mode === 'play' ? 'studio-surface shadow-xs' : 'studio-muted hover:opacity-100'
               }`}
             >
               <Eye className="w-3.5 h-3.5" />
@@ -1215,24 +1594,35 @@ export default function App() {
           </div>
 
           {mode === 'edit' && (
-            <div className="flex items-center gap-0.5 bg-white border border-stone-300 rounded-md px-1 py-0.5 shrink-0">
+            <div className="flex items-center gap-1 shrink-0">
+              <div className="flex items-center gap-0.5 studio-surface border rounded-md px-1 py-0.5 shrink-0">
+                <button
+                  type="button"
+                  onClick={handleUndo}
+                  disabled={historyPast.length === 0}
+                  className="p-1 hover:opacity-100 disabled:opacity-35 disabled:pointer-events-none"
+                  title="Desfazer (Ctrl+Z)"
+                >
+                  <Undo2 className="w-3.5 h-3.5" />
+                </button>
+                <button
+                  type="button"
+                  onClick={handleRedo}
+                  disabled={historyFuture.length === 0}
+                  className="p-1 hover:opacity-100 disabled:opacity-35 disabled:pointer-events-none"
+                  title="Refazer (Ctrl+Y)"
+                >
+                  <Redo2 className="w-3.5 h-3.5" />
+                </button>
+              </div>
               <button
                 type="button"
-                onClick={handleUndo}
-                disabled={historyPast.length === 0}
-                className="p-1 text-stone-700 hover:text-stone-950 disabled:opacity-35 disabled:pointer-events-none"
-                title="Desfazer (Ctrl+Z)"
+                onClick={handleAutoFitPage}
+                className="flex items-center gap-1 px-2 py-1 rounded-md studio-surface border hover:ring-1 hover:ring-[var(--app-accent)] text-xs font-semibold whitespace-nowrap shrink-0 transition-colors"
+                title="Auto-ajustar blocos da página para encaixar sem sobrepor"
               >
-                <Undo2 className="w-3.5 h-3.5" />
-              </button>
-              <button
-                type="button"
-                onClick={handleRedo}
-                disabled={historyFuture.length === 0}
-                className="p-1 text-stone-700 hover:text-stone-950 disabled:opacity-35 disabled:pointer-events-none"
-                title="Refazer (Ctrl+Y)"
-              >
-                <Redo2 className="w-3.5 h-3.5" />
+                <LayoutGrid className="w-3.5 h-3.5 studio-accent-text" />
+                <span>Auto-Ajustar</span>
               </button>
             </div>
           )}
@@ -1246,10 +1636,10 @@ export default function App() {
                   setMobileRightOpen(false);
                   setMobileLeftOpen(true);
                 }}
-                className="flex items-center gap-1 px-2.5 py-1 rounded-md bg-white border border-stone-300 text-xs font-semibold text-stone-800 whitespace-nowrap"
+                className="flex items-center gap-1 px-2.5 py-1 rounded-md studio-surface border text-xs font-semibold whitespace-nowrap"
               >
-                <PanelLeft className="w-3.5 h-3.5 text-[#B43E2B]" />
-                Zonas / Blocos
+                <PanelLeft className="w-3.5 h-3.5 studio-accent-text" />
+                Zonas / Disposições
               </button>
               <button
                 type="button"
@@ -1257,16 +1647,18 @@ export default function App() {
                   setMobileLeftOpen(false);
                   setMobileRightOpen(true);
                 }}
-                className="flex items-center gap-1 px-2.5 py-1 rounded-md bg-white border border-stone-300 text-xs font-semibold text-stone-800 whitespace-nowrap"
+                className="flex items-center gap-1 px-2.5 py-1 rounded-md studio-surface border text-xs font-semibold whitespace-nowrap"
               >
-                <PanelRight className="w-3.5 h-3.5 text-[#B43E2B]" />
-                Folha & Estilo
+                <PanelRight className="w-3.5 h-3.5 studio-accent-text" />
+                Folha & Temas
               </button>
             </div>
           )}
 
-          <div className="hidden xl:flex items-center gap-2 text-xs text-stone-500 min-w-0">
-            <span className="font-semibold text-stone-800 truncate max-w-[165px]">{activeDoc.name}</span>
+          <div className="hidden xl:flex items-center gap-2 text-xs studio-muted min-w-0">
+            <span className="font-semibold truncate max-w-[165px]" style={{ color: appThemeCfg.text }}>
+              {activeDoc.name}
+            </span>
             <span aria-hidden="true">·</span>
             <span className="truncate">{activePaperSpec.shortLabel}</span>
           </div>
@@ -1290,7 +1682,7 @@ export default function App() {
                       if (e.key === 'Enter') commitPageRename();
                       if (e.key === 'Escape') setEditingPageIndex(null);
                     }}
-                    className="px-2 py-0.5 rounded-md text-xs font-medium bg-white border border-[#B43E2B] text-stone-900 w-36 focus:outline-none"
+                    className="px-2 py-0.5 rounded-md text-xs font-medium studio-input border ring-1 ring-[var(--app-accent)] w-36 focus:outline-none"
                   />
                 ) : (
                   <button
@@ -1305,10 +1697,8 @@ export default function App() {
                         setEditingPageName(p.name);
                       }
                     }}
-                    className={`px-2.5 py-1 rounded-md text-xs font-medium transition-colors whitespace-nowrap ${
-                      isActive
-                        ? 'bg-stone-900 text-white'
-                        : 'bg-white border border-stone-300 text-stone-700 hover:border-stone-400'
+                    className={`px-2.5 py-1 rounded-md text-xs font-medium border transition-colors whitespace-nowrap ${
+                      isActive ? 'studio-accent-btn' : 'studio-surface hover:opacity-90'
                     }`}
                     title={mode === 'edit' ? 'Clique para abrir · Duplo clique para renomear' : p.name}
                   >
@@ -1324,7 +1714,7 @@ export default function App() {
                         setEditingPageIndex(idx);
                         setEditingPageName(p.name);
                       }}
-                      className="p-1 text-stone-400 hover:text-stone-800"
+                      className="p-1 studio-muted hover:opacity-100"
                       title="Renomear página"
                     >
                       <Pencil className="w-3 h-3" />
@@ -1333,7 +1723,7 @@ export default function App() {
                       <button
                         type="button"
                         onClick={() => handleMovePage(idx, -1)}
-                        className="p-0.5 text-stone-400 hover:text-stone-800"
+                        className="p-0.5 studio-muted hover:opacity-100"
                         title="Mover página para esquerda"
                       >
                         <ChevronLeft className="w-3.5 h-3.5" />
@@ -1343,7 +1733,7 @@ export default function App() {
                       <button
                         type="button"
                         onClick={() => handleMovePage(idx, 1)}
-                        className="p-0.5 text-stone-400 hover:text-stone-800"
+                        className="p-0.5 studio-muted hover:opacity-100"
                         title="Mover página para direita"
                       >
                         <ChevronRight className="w-3.5 h-3.5" />
@@ -1352,7 +1742,7 @@ export default function App() {
                     <button
                       type="button"
                       onClick={() => handleDuplicatePage(idx)}
-                      className="p-1 text-stone-400 hover:text-stone-800"
+                      className="p-1 studio-muted hover:opacity-100"
                       title="Duplicar página inteira"
                     >
                       <Copy className="w-3 h-3" />
@@ -1361,7 +1751,7 @@ export default function App() {
                       <button
                         type="button"
                         onClick={() => handleDeletePage(idx)}
-                        className="p-1 text-stone-400 hover:text-red-600"
+                        className="p-1 studio-muted hover:text-red-500"
                         title="Excluir página atual"
                       >
                         <Trash2 className="w-3 h-3" />
@@ -1375,7 +1765,7 @@ export default function App() {
           <button
             type="button"
             onClick={handleAddPage}
-            className="flex items-center gap-1 px-2 py-1 rounded-md text-xs font-medium text-stone-600 hover:text-stone-900 hover:bg-stone-200/70 whitespace-nowrap shrink-0"
+            className="flex items-center gap-1 px-2 py-1 rounded-md text-xs font-medium studio-muted hover:opacity-100 whitespace-nowrap shrink-0"
             title="Adicionar página à ficha"
           >
             <Plus className="w-3.5 h-3.5" />
@@ -1384,8 +1774,8 @@ export default function App() {
           {activeDoc.pages.length > 1 && (
             <button
               type="button"
-              onClick={() => exportAllPagesAsPng(activeDoc, blankPrint)}
-              className="hidden sm:flex items-center gap-1 px-2 py-1 rounded-md text-[11px] font-medium text-stone-600 hover:text-[#B43E2B] hover:bg-stone-200/70 whitespace-nowrap shrink-0"
+              onClick={() => exportAllPagesAsPng(activeDoc, blankPrint, inkSaverPrint)}
+              className="hidden sm:flex items-center gap-1 px-2 py-1 rounded-md text-[11px] font-medium studio-muted hover:opacity-100 whitespace-nowrap shrink-0"
               title="Baixar todas as páginas desta ficha em PNG (offline)"
             >
               <FileImage className="w-3 h-3" />
@@ -1394,15 +1784,24 @@ export default function App() {
           )}
         </div>
 
-        {/* Right Group: Mobile Models & Blank Print + Zoom */}
+        {/* Right Group: Mobile Models, Ink Saver & Blank Print + Zoom */}
         <div className="flex items-center gap-1.5 shrink-0">
+          <button
+            type="button"
+            onClick={() => setInkSaverPrint((v) => !v)}
+            className={`sm:hidden flex items-center gap-1 px-2 py-1 rounded-md border text-xs font-semibold whitespace-nowrap shrink-0 ${
+              inkSaverPrint ? 'studio-accent-btn' : 'studio-surface'
+            }`}
+            title="Modo Econômico de Tinta"
+          >
+            <Droplets className="w-3.5 h-3.5" />
+          </button>
+
           <button
             type="button"
             onClick={() => setBlankPrint((v) => !v)}
             className={`sm:hidden flex items-center gap-1 px-2 py-1 rounded-md border text-xs font-semibold whitespace-nowrap shrink-0 ${
-              blankPrint
-                ? 'bg-amber-50 border-[#B43E2B] text-[#B43E2B]'
-                : 'bg-white border-stone-300 text-stone-700'
+              blankPrint ? 'studio-accent-btn' : 'studio-surface'
             }`}
             title="Alternar Ficha Virgem (Em Branco)"
           >
@@ -1412,17 +1811,17 @@ export default function App() {
           <button
             type="button"
             onClick={() => setGalleryOpen(true)}
-            className="md:hidden flex items-center gap-1 px-2.5 py-1 rounded-md bg-white border border-stone-300 text-xs font-semibold text-stone-800 whitespace-nowrap shrink-0"
+            className="md:hidden flex items-center gap-1 px-2.5 py-1 rounded-md studio-surface border text-xs font-semibold whitespace-nowrap shrink-0"
           >
-            <FolderOpen className="w-3.5 h-3.5 text-[#B43E2B]" />
+            <FolderOpen className="w-3.5 h-3.5 studio-accent-text" />
             Modelos
           </button>
 
-          <div className="flex items-center gap-0.5 bg-white border border-stone-300 rounded-md px-1 py-0.5 shrink-0">
+          <div className="flex items-center gap-0.5 studio-surface border rounded-md px-1 py-0.5 shrink-0">
             <button
               type="button"
               onClick={() => setZoom((z) => Math.max(0.35, Number((z - 0.1).toFixed(2))))}
-              className="p-1 text-stone-600 hover:text-stone-900"
+              className="p-1 studio-muted hover:opacity-100"
               title="Diminuir zoom"
             >
               <ZoomOut className="w-3.5 h-3.5" />
@@ -1433,7 +1832,7 @@ export default function App() {
             <button
               type="button"
               onClick={() => setZoom((z) => Math.min(1.4, Number((z + 0.1).toFixed(2))))}
-              className="p-1 text-stone-600 hover:text-stone-900"
+              className="p-1 studio-muted hover:opacity-100"
               title="Aumentar zoom"
             >
               <ZoomIn className="w-3.5 h-3.5" />
@@ -1441,7 +1840,7 @@ export default function App() {
             <button
               type="button"
               onClick={() => setZoom(getFitZoomForDoc(activeDoc))}
-              className="p-1 text-stone-500 hover:text-stone-900 border-l border-stone-200 ml-0.5 pl-1.5"
+              className="p-1 studio-muted hover:opacity-100 border-l studio-border ml-0.5 pl-1.5"
               title="Ajustar folha à tela"
             >
               <Maximize2 className="w-3 h-3" />
@@ -1461,18 +1860,20 @@ export default function App() {
               onAddZone={handleAddZone}
               onAddThreeCircles={handleAddThreeCircles}
               onApplyLayoutTemplate={handleApplyLayoutTemplate}
+              onApplySystemLayout={handleApplySystemLayout}
               onAddWidget={(title, data) => handleAddWidget(title, data)}
             />
           </div>
         )}
 
         {/* Center Canvas Viewport — Always full remaining width */}
-        <main className="flex-1 min-w-0 overflow-auto p-3 sm:p-6 md:p-8 flex flex-col items-center">
+        <main className="flex-1 min-w-0 overflow-auto touch-pan-x touch-pan-y p-3 sm:p-6 md:p-8 flex flex-col items-center">
           <SheetCanvas
             doc={activeDoc}
             page={activePage}
             zoom={zoom}
             isBlankPrint={blankPrint}
+            isInkSaverPrint={inkSaverPrint}
             isEditMode={mode === 'edit'}
             selectedZoneIds={selectedZoneIds}
             selectedWidgetId={selectedWidgetId}
@@ -1480,6 +1881,7 @@ export default function App() {
             onSelectZone={handleSelectZone}
             onSelectWidget={setSelectedWidgetId}
             onBeginTransform={handleBeginTransform}
+            onEndTransform={handleEndTransform}
             onUpdateZone={handleUpdateZone}
             onDeleteZone={handleDeleteZone}
             onRequestAddWidget={(zoneId) => setQuickAddZoneId(zoneId)}
@@ -1508,6 +1910,7 @@ export default function App() {
               onMoveZoneToPage={handleMoveZoneToPage}
               onCopyStyle={setCopiedStyle}
               onUpdateWidget={handleUpdateWidget}
+              onAutoFitPage={handleAutoFitPage}
             />
           </div>
         )}
@@ -1520,14 +1923,14 @@ export default function App() {
           >
             <div
               onClick={(e) => e.stopPropagation()}
-              className="relative h-full max-w-[85vw] flex flex-col bg-[#F7F5F0] shadow-2xl"
+              className="relative h-full max-w-[85vw] flex flex-col studio-panel shadow-2xl"
             >
-              <div className="flex items-center justify-between px-3 py-2 border-b border-stone-300 bg-white">
-                <span className="text-xs font-bold text-stone-900">Zonas & Blocos</span>
+              <div className="flex items-center justify-between px-3 py-2 border-b studio-header">
+                <span className="text-xs font-bold">Zonas, Blocos & Disposições</span>
                 <button
                   type="button"
                   onClick={() => setMobileLeftOpen(false)}
-                  className="p-1 rounded hover:bg-stone-100 text-stone-600"
+                  className="p-1 rounded studio-muted hover:opacity-100"
                 >
                   <X className="w-4 h-4" />
                 </button>
@@ -1539,6 +1942,7 @@ export default function App() {
                   onAddZone={handleAddZone}
                   onAddThreeCircles={handleAddThreeCircles}
                   onApplyLayoutTemplate={handleApplyLayoutTemplate}
+                  onApplySystemLayout={handleApplySystemLayout}
                   onAddWidget={(title, data) => handleAddWidget(title, data)}
                 />
               </div>
@@ -1554,14 +1958,14 @@ export default function App() {
           >
             <div
               onClick={(e) => e.stopPropagation()}
-              className="relative h-full max-w-[85vw] flex flex-col bg-[#F7F5F0] shadow-2xl"
+              className="relative h-full max-w-[85vw] flex flex-col studio-panel shadow-2xl"
             >
-              <div className="flex items-center justify-between px-3 py-2 border-b border-stone-300 bg-white">
-                <span className="text-xs font-bold text-stone-900">Folha, Estilo & Propriedades</span>
+              <div className="flex items-center justify-between px-3 py-2 border-b studio-header">
+                <span className="text-xs font-bold">Folha, Temas & Propriedades</span>
                 <button
                   type="button"
                   onClick={() => setMobileRightOpen(false)}
-                  className="p-1 rounded hover:bg-stone-100 text-stone-600"
+                  className="p-1 rounded studio-muted hover:opacity-100"
                 >
                   <X className="w-4 h-4" />
                 </button>
@@ -1585,6 +1989,7 @@ export default function App() {
                   onMoveZoneToPage={handleMoveZoneToPage}
                   onCopyStyle={setCopiedStyle}
                   onUpdateWidget={handleUpdateWidget}
+                  onAutoFitPage={handleAutoFitPage}
                 />
               </div>
             </div>
@@ -1603,6 +2008,7 @@ export default function App() {
               zoom={1}
               isPrintMode={true}
               isBlankPrint={blankPrint}
+              isInkSaverPrint={inkSaverPrint}
               isEditMode={false}
               selectedZoneIds={[]}
               selectedWidgetId={null}
@@ -1640,6 +2046,7 @@ export default function App() {
                     printScaleOverride={slotScale}
                     isPrintMode={true}
                     isBlankPrint={blankPrint}
+                    isInkSaverPrint={inkSaverPrint}
                     isEditMode={false}
                     selectedZoneIds={[]}
                     selectedWidgetId={null}
@@ -1658,6 +2065,7 @@ export default function App() {
                     printScaleOverride={slotScale}
                     isPrintMode={true}
                     isBlankPrint={blankPrint}
+                    isInkSaverPrint={inkSaverPrint}
                     isEditMode={false}
                     selectedZoneIds={[]}
                     selectedWidgetId={null}
@@ -1707,6 +2115,7 @@ export default function App() {
                       printScaleOverride={cardScale}
                       isPrintMode={true}
                       isBlankPrint={blankPrint}
+                      isInkSaverPrint={inkSaverPrint}
                       isEditMode={false}
                       selectedZoneIds={[]}
                       selectedWidgetId={null}
@@ -1731,14 +2140,14 @@ export default function App() {
         >
           <div
             onClick={(e) => e.stopPropagation()}
-            className="bg-white border border-stone-300 rounded-xl shadow-xl w-full max-w-md p-4 space-y-3"
+            className="studio-panel border rounded-xl shadow-xl w-full max-w-md p-4 space-y-3"
           >
             <div className="flex items-center justify-between">
-              <h3 className="text-sm font-bold text-stone-900">Inserir Bloco na Zona</h3>
+              <h3 className="text-sm font-bold">Inserir Bloco na Zona</h3>
               <button
                 type="button"
                 onClick={() => setQuickAddZoneId(null)}
-                className="text-xs text-stone-500 hover:text-stone-900"
+                className="text-xs studio-muted hover:opacity-100"
               >
                 Fechar
               </button>
@@ -1864,7 +2273,7 @@ export default function App() {
                     handleAddWidget(opt.title, opt.data, quickAddZoneId);
                     setQuickAddZoneId(null);
                   }}
-                  className="p-2.5 text-left rounded-lg border border-stone-200 hover:border-[#B43E2B] hover:bg-amber-50/40 text-xs font-semibold text-stone-800 transition-colors"
+                  className="p-2.5 text-left rounded-lg border studio-surface hover:ring-1 hover:ring-[var(--app-accent)] text-xs font-semibold transition-all"
                 >
                   {opt.label}
                 </button>
@@ -1903,7 +2312,11 @@ export default function App() {
         onDeleteUserTemplate={handleDeleteUserTemplate}
         onExportFullBackup={() => exportFullBackupJson(sheets, userTemplates)}
         onImportJson={(imported) => {
-          const cloned: SheetDocument = { ...imported, id: uid('sheet'), updatedAt: Date.now() };
+          const cloned: SheetDocument = sanitizeDoc({
+            ...imported,
+            id: uid('sheet'),
+            updatedAt: Date.now(),
+          });
           setSheets((prev) => [cloned, ...prev]);
           setActiveSheetId(cloned.id);
           setActivePageIndex(0);

@@ -97,7 +97,7 @@ export function createDnd5eDocument(): SheetDocument {
             x: 264,
             y: 176,
             w: 506,
-            h: 140,
+            h: 132,
             zIndex: 1,
             style: makeZoneStyle(theme),
             widgets: [
@@ -121,9 +121,9 @@ export function createDnd5eDocument(): SheetDocument {
             title: 'Salvaguardas & Testes contra Morte',
             shape: 'rectangle',
             x: 264,
-            y: 316,
+            y: 320,
             w: 506,
-            h: 162,
+            h: 156,
             zIndex: 1,
             style: makeZoneStyle(theme, { padding: 10 }),
             widgets: [

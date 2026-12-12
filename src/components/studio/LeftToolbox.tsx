@@ -28,8 +28,15 @@ import {
   Wand2,
 } from 'lucide-react';
 import { buildGeometricLayoutTemplates } from '../../data/presets';
+import { SYSTEM_LAYOUT_VARIANTS } from '../../data/presets/layoutVariants';
 import { SYSTEM_SNIPPETS, SystemSnippet } from '../../data/snippets';
-import { GeometricLayoutTemplate, PaperThemeId, WidgetData, ZoneShape } from '../../types/sheet';
+import {
+  GeometricLayoutTemplate,
+  LayoutVariantId,
+  PaperThemeId,
+  WidgetData,
+  ZoneShape,
+} from '../../types/sheet';
 import { uid } from '../../utils/storage';
 
 interface LeftToolboxProps {
@@ -38,6 +45,7 @@ interface LeftToolboxProps {
   onAddZone: (shape: ZoneShape) => void;
   onAddThreeCircles: () => void;
   onApplyLayoutTemplate: (tpl: GeometricLayoutTemplate) => void;
+  onApplySystemLayout: (variantId: LayoutVariantId) => void;
   onAddWidget: (title: string, data: WidgetData) => void;
 }
 
@@ -287,6 +295,7 @@ export const LeftToolbox: React.FC<LeftToolboxProps> = ({
   onAddZone,
   onAddThreeCircles,
   onApplyLayoutTemplate,
+  onApplySystemLayout,
   onAddWidget,
 }) => {
   const [tab, setTab] = useState<'zones' | 'blocks' | 'systems'>('zones');
@@ -298,14 +307,14 @@ export const LeftToolbox: React.FC<LeftToolboxProps> = ({
   };
 
   return (
-    <aside className="w-[272px] shrink-0 bg-[#F7F5F0] border-r border-stone-300/80 flex flex-col h-full select-none no-print">
-      <div className="p-2.5 border-b border-stone-200">
-        <div className="grid grid-cols-3 gap-1 p-1 bg-stone-200/75 rounded-lg">
+    <aside className="w-[272px] shrink-0 studio-panel border-r flex flex-col h-full select-none no-print">
+      <div className="p-2.5 border-b studio-border">
+        <div className="grid grid-cols-3 gap-1 p-1 studio-surface-muted rounded-lg">
           <button
             type="button"
             onClick={() => setTab('zones')}
             className={`py-1.5 text-xs font-semibold rounded-md transition-colors whitespace-nowrap ${
-              tab === 'zones' ? 'bg-white text-stone-900 shadow-xs' : 'text-stone-600 hover:text-stone-900'
+              tab === 'zones' ? 'studio-surface shadow-xs' : 'studio-muted hover:opacity-90'
             }`}
           >
             Zonas
@@ -314,7 +323,7 @@ export const LeftToolbox: React.FC<LeftToolboxProps> = ({
             type="button"
             onClick={() => setTab('blocks')}
             className={`py-1.5 text-xs font-semibold rounded-md transition-colors whitespace-nowrap ${
-              tab === 'blocks' ? 'bg-white text-stone-900 shadow-xs' : 'text-stone-600 hover:text-stone-900'
+              tab === 'blocks' ? 'studio-surface shadow-xs' : 'studio-muted hover:opacity-90'
             }`}
           >
             Blocos
@@ -323,7 +332,7 @@ export const LeftToolbox: React.FC<LeftToolboxProps> = ({
             type="button"
             onClick={() => setTab('systems')}
             className={`py-1.5 text-xs font-semibold rounded-md transition-colors whitespace-nowrap ${
-              tab === 'systems' ? 'bg-white text-stone-900 shadow-xs' : 'text-stone-600 hover:text-stone-900'
+              tab === 'systems' ? 'studio-surface shadow-xs' : 'studio-muted hover:opacity-90'
             }`}
           >
             Sistemas
@@ -335,34 +344,54 @@ export const LeftToolbox: React.FC<LeftToolboxProps> = ({
         {tab === 'zones' && (
           <>
             <div>
-              <h3 className="text-xs font-bold text-stone-800 mb-2">Adicionar Nova Forma</h3>
+              <h3 className="text-xs font-bold mb-1.5">Disposições desta Ficha (5 Modelos)</h3>
+              <p className="text-[10.5px] studio-muted mb-2 leading-snug">
+                Reorganiza os blocos atuais da página sem perder seus dados preenchidos.
+              </p>
+              <div className="space-y-1.5">
+                {SYSTEM_LAYOUT_VARIANTS.map((lv) => (
+                  <button
+                    key={lv.id}
+                    type="button"
+                    onClick={() => onApplySystemLayout(lv.id)}
+                    className="w-full p-2 rounded-lg studio-surface border hover:ring-1 hover:ring-[var(--app-accent)] text-left transition-all"
+                  >
+                    <div className="text-[11.5px] font-semibold leading-tight">{lv.name}</div>
+                    <div className="text-[10px] studio-muted mt-0.5 leading-snug">{lv.description}</div>
+                  </button>
+                ))}
+              </div>
+            </div>
+
+            <div className="pt-2 border-t studio-border">
+              <h3 className="text-xs font-bold mb-2">Adicionar Nova Forma</h3>
               <div className="grid grid-cols-1 gap-1.5">
                 {ZONE_SHAPES.map(({ shape, label, desc, icon: Icon }) => (
                   <button
                     key={shape}
                     type="button"
                     onClick={() => onAddZone(shape)}
-                    className="flex items-center gap-2.5 p-2 rounded-lg bg-white border border-stone-200/90 hover:border-[#B43E2B] hover:bg-amber-50/30 text-left transition-colors group"
+                    className="flex items-center gap-2.5 p-2 rounded-lg studio-surface border hover:ring-1 hover:ring-[var(--app-accent)] text-left transition-all group"
                   >
-                    <div className="w-8 h-8 rounded-md bg-stone-100 group-hover:bg-[#B43E2B]/10 flex items-center justify-center shrink-0">
-                      <Icon className="w-4 h-4 text-stone-700 group-hover:text-[#B43E2B]" />
+                    <div className="w-8 h-8 rounded-md studio-surface-muted flex items-center justify-center shrink-0">
+                      <Icon className="w-4 h-4 studio-accent-text" />
                     </div>
                     <div className="min-w-0 flex-1">
-                      <div className="text-xs font-semibold text-stone-900 truncate">{label}</div>
-                      <div className="text-[11px] text-stone-500 truncate">{desc}</div>
+                      <div className="text-xs font-semibold truncate">{label}</div>
+                      <div className="text-[11px] studio-muted truncate">{desc}</div>
                     </div>
-                    <Plus className="w-3.5 h-3.5 text-stone-400 group-hover:text-[#B43E2B] shrink-0" />
+                    <Plus className="w-3.5 h-3.5 studio-muted shrink-0" />
                   </button>
                 ))}
               </div>
             </div>
 
-            <div className="pt-2 border-t border-stone-200">
-              <h3 className="text-xs font-bold text-stone-800 mb-2">Combos Rápidos na Página</h3>
+            <div className="pt-2 border-t studio-border">
+              <h3 className="text-xs font-bold mb-2">Combos Geométricos Rápidos</h3>
               <button
                 type="button"
                 onClick={onAddThreeCircles}
-                className="w-full mb-2.5 flex items-center justify-center gap-1.5 py-2 px-3 rounded-lg bg-[#B43E2B] text-white text-xs font-semibold hover:bg-[#993221] transition-colors"
+                className="w-full mb-2.5 flex items-center justify-center gap-1.5 py-2 px-3 rounded-lg studio-accent-btn text-xs font-semibold hover:opacity-90 transition-opacity"
               >
                 <Circle className="w-3.5 h-3.5" />
                 Inserir 3 Círculos na Base
@@ -374,10 +403,10 @@ export const LeftToolbox: React.FC<LeftToolboxProps> = ({
                     key={tpl.id}
                     type="button"
                     onClick={() => onApplyLayoutTemplate(tpl)}
-                    className="w-full p-2.5 rounded-lg bg-white border border-stone-200 hover:border-stone-400 text-left transition-colors"
+                    className="w-full p-2.5 rounded-lg studio-surface border hover:ring-1 hover:ring-[var(--app-accent)] text-left transition-all"
                   >
-                    <div className="text-xs font-semibold text-stone-900">{tpl.name}</div>
-                    <div className="text-[11px] text-stone-500 mt-0.5 leading-snug">{tpl.description}</div>
+                    <div className="text-xs font-semibold">{tpl.name}</div>
+                    <div className="text-[11px] studio-muted mt-0.5 leading-snug">{tpl.description}</div>
                   </button>
                 ))}
               </div>
@@ -387,7 +416,7 @@ export const LeftToolbox: React.FC<LeftToolboxProps> = ({
 
         {tab === 'blocks' && (
           <div>
-            <p className="text-[11px] text-stone-600 mb-2.5 leading-snug">
+            <p className="text-[11px] studio-muted mb-2.5 leading-snug">
               {hasSelectedZone
                 ? 'Clique para inserir dentro da zona selecionada.'
                 : 'Nenhuma zona selecionada: criaremos uma nova zona automaticamente para o bloco.'}
@@ -403,16 +432,16 @@ export const LeftToolbox: React.FC<LeftToolboxProps> = ({
                       const built = item.create();
                       onAddWidget(built.title, built.data);
                     }}
-                    className="flex items-center gap-2.5 p-2 rounded-lg bg-white border border-stone-200/90 hover:border-[#B43E2B] text-left transition-colors group"
+                    className="flex items-center gap-2.5 p-2 rounded-lg studio-surface border hover:ring-1 hover:ring-[var(--app-accent)] text-left transition-all group"
                   >
-                    <div className="w-7 h-7 rounded bg-stone-100 group-hover:bg-[#B43E2B]/10 flex items-center justify-center shrink-0">
-                      <Icon className="w-3.5 h-3.5 text-stone-700 group-hover:text-[#B43E2B]" />
+                    <div className="w-7 h-7 rounded studio-surface-muted flex items-center justify-center shrink-0">
+                      <Icon className="w-3.5 h-3.5 studio-accent-text" />
                     </div>
                     <div className="min-w-0 flex-1">
-                      <div className="text-xs font-semibold text-stone-900 truncate">{item.label}</div>
-                      <div className="text-[10.5px] text-stone-500 truncate">{item.desc}</div>
+                      <div className="text-xs font-semibold truncate">{item.label}</div>
+                      <div className="text-[10.5px] studio-muted truncate">{item.desc}</div>
                     </div>
-                    <Plus className="w-3.5 h-3.5 text-stone-400 group-hover:text-[#B43E2B] shrink-0" />
+                    <Plus className="w-3.5 h-3.5 studio-muted shrink-0" />
                   </button>
                 );
               })}
@@ -422,7 +451,7 @@ export const LeftToolbox: React.FC<LeftToolboxProps> = ({
 
         {tab === 'systems' && (
           <div className="space-y-2">
-            <p className="text-[11px] text-stone-600 leading-snug">
+            <p className="text-[11px] studio-muted leading-snug">
               Blocos prontos com atributos, perícias e regras de sistemas clássicos para misturar na sua ficha.
             </p>
             {SYSTEM_SNIPPETS.map((snippet) => (
@@ -430,11 +459,11 @@ export const LeftToolbox: React.FC<LeftToolboxProps> = ({
                 key={snippet.id}
                 type="button"
                 onClick={() => handleSnippet(snippet)}
-                className="w-full p-2.5 rounded-lg bg-white border border-stone-200 hover:border-[#B43E2B] text-left transition-colors"
+                className="w-full p-2.5 rounded-lg studio-surface border hover:ring-1 hover:ring-[var(--app-accent)] text-left transition-all"
               >
-                <div className="text-[10.5px] font-semibold text-[#B43E2B]">{snippet.systemTag}</div>
-                <div className="text-xs font-semibold text-stone-900 mt-0.5">{snippet.title}</div>
-                <div className="text-[11px] text-stone-500 mt-0.5 leading-snug">{snippet.description}</div>
+                <div className="text-[10.5px] font-semibold studio-accent-text">{snippet.systemTag}</div>
+                <div className="text-xs font-semibold mt-0.5">{snippet.title}</div>
+                <div className="text-[11px] studio-muted mt-0.5 leading-snug">{snippet.description}</div>
               </button>
             ))}
           </div>

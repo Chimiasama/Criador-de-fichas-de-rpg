@@ -13,10 +13,66 @@
     font-family: 'Fraunces', Georgia, serif;
   }
 
+  .font-gothic {
+    font-family: 'Cinzel', 'Fraunces', Georgia, serif;
+  }
+
   .font-mono-tabular {
     font-family: 'JetBrains Mono', monospace;
     font-variant-numeric: tabular-nums;
   }
+}
+
+.studio-canvas {
+  background-color: var(--app-canvas, #edeae2);
+  color: var(--app-text, #1c1917);
+}
+
+.studio-header {
+  background-color: var(--app-header, #ffffff);
+  border-color: var(--app-border, #d6d1c7);
+  color: var(--app-text, #1c1917);
+}
+
+.studio-panel {
+  background-color: var(--app-panel, #f7f5f0);
+  border-color: var(--app-border, #d6d1c7);
+  color: var(--app-text, #1c1917);
+}
+
+.studio-surface {
+  background-color: var(--app-surface, #ffffff);
+  border-color: var(--app-border, #d6d1c7);
+  color: var(--app-text, #1c1917);
+}
+
+.studio-surface-muted {
+  background-color: var(--app-surface-muted, #e7e4dc);
+  color: var(--app-text, #1c1917);
+}
+
+.studio-muted {
+  color: var(--app-muted, #676059);
+}
+
+.studio-border {
+  border-color: var(--app-border, #d6d1c7);
+}
+
+.studio-input {
+  background-color: var(--app-surface, #ffffff);
+  border-color: var(--app-border, #d6d1c7);
+  color: var(--app-text, #1c1917);
+}
+
+.studio-accent-btn {
+  background-color: var(--app-accent, #b43e2b);
+  border-color: var(--app-accent, #b43e2b);
+  color: var(--app-accent-text, #ffffff);
+}
+
+.studio-accent-text {
+  color: var(--app-accent, #b43e2b);
 }
 
 /* Custom crisp scrollbars for studio panels */

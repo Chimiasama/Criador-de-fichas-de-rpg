@@ -147,6 +147,29 @@ export const ImageWidget: React.FC<ImageWidgetProps> = ({
   onChange,
 }) => {
   const inputRef = useRef<HTMLInputElement>(null);
+  const [reframeMode, setReframeMode] = useState(false);
+  const [livePos, setLivePos] = useState<{ x: number; y: number } | null>(null);
+  const livePosRef = useRef<{ x: number; y: number } | null>(null);
+  const panRef = useRef<{
+    pointerId: number;
+    startClientX: number;
+    startClientY: number;
+    origX: number;
+    origY: number;
+    width: number;
+    height: number;
+  } | null>(null);
+  const rafRef = useRef<number | null>(null);
+
+  useEffect(() => {
+    if (!isEditMode) setReframeMode(false);
+  }, [isEditMode]);
+
+  useEffect(() => {
+    return () => {
+      if (rafRef.current !== null) cancelAnimationFrame(rafRef.current);
+    };
+  }, []);
 
   const handleFile = (e: React.ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0];
@@ -160,9 +183,72 @@ export const ImageWidget: React.FC<ImageWidgetProps> = ({
     reader.readAsDataURL(file);
   };
 
+  const handlePanStart = (e: React.PointerEvent<HTMLDivElement>) => {
+    if (!reframeMode || !isEditMode) return;
+    e.stopPropagation();
+    e.preventDefault();
+    try {
+      e.currentTarget.setPointerCapture(e.pointerId);
+    } catch {
+      // ignore
+    }
+    const rect = e.currentTarget.getBoundingClientRect();
+    panRef.current = {
+      pointerId: e.pointerId,
+      startClientX: e.clientX,
+      startClientY: e.clientY,
+      origX: posX,
+      origY: posY,
+      width: Math.max(40, rect.width),
+      height: Math.max(40, rect.height),
+    };
+    livePosRef.current = { x: posX, y: posY };
+    setLivePos({ x: posX, y: posY });
+  };
+
+  const handlePanMove = (e: React.PointerEvent<HTMLDivElement>) => {
+    const st = panRef.current;
+    if (!st || st.pointerId !== e.pointerId) return;
+    e.stopPropagation();
+    const dxPct = ((e.clientX - st.startClientX) / st.width) * 100;
+    const dyPct = ((e.clientY - st.startClientY) / st.height) * 100;
+    const nextX = Math.max(0, Math.min(100, st.origX - dxPct));
+    const nextY = Math.max(0, Math.min(100, st.origY - dyPct));
+    livePosRef.current = { x: nextX, y: nextY };
+    if (rafRef.current === null) {
+      rafRef.current = requestAnimationFrame(() => {
+        rafRef.current = null;
+        if (livePosRef.current) setLivePos({ ...livePosRef.current });
+      });
+    }
+  };
+
+  const handlePanEnd = (e: React.PointerEvent<HTMLDivElement>) => {
+    const st = panRef.current;
+    if (!st || st.pointerId !== e.pointerId) return;
+    e.stopPropagation();
+    if (rafRef.current !== null) {
+      cancelAnimationFrame(rafRef.current);
+      rafRef.current = null;
+    }
+    const finalPos = livePosRef.current;
+    panRef.current = null;
+    livePosRef.current = null;
+    setLivePos(null);
+    if (finalPos) {
+      onChange({
+        posX: Math.round(finalPos.x),
+        posY: Math.round(finalPos.y),
+      });
+    }
+  };
+
   if (isBlankPrint) {
     return <div className="w-full h-full min-h-[90px]" />;
   }
+
+  const activeX = livePos ? livePos.x : posX;
+  const activeY = livePos ? livePos.y : posY;
 
   return (
     <div className="w-full h-full flex flex-col items-center justify-center gap-1.5 min-h-[100px]">
@@ -175,21 +261,40 @@ export const ImageWidget: React.FC<ImageWidgetProps> = ({
       />
 
       {dataUrl ? (
-        <div className="relative group w-full h-full flex-1 flex items-center justify-center overflow-hidden rounded">
+        <div
+          onPointerDown={handlePanStart}
+          onPointerMove={handlePanMove}
+          onPointerUp={handlePanEnd}
+          onPointerCancel={handlePanEnd}
+          className={`relative group w-full h-full flex-1 flex items-center justify-center overflow-hidden rounded ${
+            reframeMode ? 'touch-none select-none cursor-move ring-2 ring-[#B43E2B]' : ''
+          }`}
+        >
           <img
             src={dataUrl}
             alt={caption || 'Imagem da ficha'}
             referrerPolicy="no-referrer"
+            draggable={false}
             style={{
-              objectPosition: `${posX}% ${posY}%`,
+              objectPosition: `${activeX}% ${activeY}%`,
               transform: zoom !== 1 ? `scale(${zoom})` : undefined,
-              transformOrigin: `${posX}% ${posY}%`,
+              transformOrigin: `${activeX}% ${activeY}%`,
             }}
-            className={`w-full h-full max-h-full transition-transform ${
-              fit === 'cover' ? 'object-cover' : 'object-contain'
-            }`}
+            className={`w-full h-full max-h-full select-none pointer-events-none ${
+              livePos ? '' : 'transition-transform duration-75'
+            } ${fit === 'cover' ? 'object-cover' : 'object-contain'}`}
           />
-          <div className="absolute inset-0 bg-black/45 opacity-0 group-hover:opacity-100 transition-opacity flex items-center justify-center gap-1.5 no-print">
+          {reframeMode && (
+            <div className="absolute top-1.5 left-1.5 px-1.5 py-0.5 rounded bg-[#B43E2B] text-white text-[9px] font-semibold shadow pointer-events-none no-print">
+              Deslize o dedo para reenquadrar
+            </div>
+          )}
+          <div
+            onPointerDown={(e) => e.stopPropagation()}
+            className={`absolute inset-x-0 bottom-0 p-1.5 bg-gradient-to-t from-black/70 via-black/40 to-transparent transition-opacity flex flex-wrap items-center justify-center gap-1 no-print ${
+              reframeMode ? 'opacity-100' : 'opacity-0 group-hover:opacity-100'
+            }`}
+          >
             <button
               type="button"
               onClick={() => inputRef.current?.click()}
@@ -198,13 +303,24 @@ export const ImageWidget: React.FC<ImageWidgetProps> = ({
               Trocar
             </button>
             {isEditMode && (
-              <button
-                type="button"
-                onClick={() => onChange({ fit: fit === 'cover' ? 'contain' : 'cover' })}
-                className="px-2 py-1 text-[10px] font-medium bg-white text-stone-900 rounded shadow"
-              >
-                {fit === 'cover' ? 'Ajustar' : 'Preencher'}
-              </button>
+              <>
+                <button
+                  type="button"
+                  onClick={() => onChange({ fit: fit === 'cover' ? 'contain' : 'cover' })}
+                  className="px-2 py-1 text-[10px] font-medium bg-white text-stone-900 rounded shadow"
+                >
+                  {fit === 'cover' ? 'Ajustar' : 'Preencher'}
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setReframeMode((v) => !v)}
+                  className={`px-2 py-1 text-[10px] font-semibold rounded shadow ${
+                    reframeMode ? 'bg-[#B43E2B] text-white' : 'bg-white text-stone-900'
+                  }`}
+                >
+                  {reframeMode ? 'Concluir' : 'Reenquadrar'}
+                </button>
+              </>
             )}
             <button
               type="button"

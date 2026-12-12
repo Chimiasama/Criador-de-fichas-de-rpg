@@ -1,7 +1,15 @@
-import React, { useRef } from 'react';
+import React, { useRef, useState } from 'react';
 import { BookmarkPlus, Download, FileUp, FolderOpen, Plus, Sparkles, Trash2, X } from 'lucide-react';
 import { SYSTEM_PRESETS } from '../../data/presets';
-import { SheetDocument, SystemPresetInfo, UserTemplate } from '../../types/sheet';
+import { SYSTEM_LAYOUT_VARIANTS } from '../../data/presets/layoutVariants';
+import { PAPER_THEMES } from '../../data/presets/themes';
+import {
+  LayoutVariantId,
+  PaperThemeId,
+  SheetDocument,
+  SystemPresetInfo,
+  UserTemplate,
+} from '../../types/sheet';
 import { FullBackupPayload } from '../../utils/storage';
 
 interface TemplateGalleryModalProps {
@@ -10,7 +18,11 @@ interface TemplateGalleryModalProps {
   userTemplates: UserTemplate[];
   activeSheetId: string;
   onClose: () => void;
-  onSelectPreset: (preset: SystemPresetInfo) => void;
+  onSelectPreset: (
+    preset: SystemPresetInfo,
+    layoutVariant?: LayoutVariantId,
+    themeOverride?: PaperThemeId | 'preset_default'
+  ) => void;
   onOpenSavedSheet: (id: string) => void;
   onDeleteSavedSheet: (id: string) => void;
   onSaveAsUserTemplate: () => void;
@@ -38,6 +50,10 @@ export const TemplateGalleryModal: React.FC<TemplateGalleryModalProps> = ({
   onImportFullBackup,
 }) => {
   const fileInputRef = useRef<HTMLInputElement>(null);
+  const [chosenLayout, setChosenLayout] = useState<LayoutVariantId>('classic_official');
+  const [chosenPaperTheme, setChosenPaperTheme] = useState<PaperThemeId | 'preset_default'>(
+    'preset_default'
+  );
 
   if (!isOpen) return null;
 
@@ -63,13 +79,13 @@ export const TemplateGalleryModal: React.FC<TemplateGalleryModalProps> = ({
   };
 
   return (
-    <div className="fixed inset-0 z-50 bg-stone-950/55 backdrop-blur-[2px] flex items-center justify-center p-4 no-print">
-      <div className="bg-[#FAF8F4] border border-stone-300 rounded-xl shadow-2xl w-full max-w-5xl max-h-[88vh] flex flex-col overflow-hidden">
-        <div className="px-5 py-4 border-b border-stone-200 flex flex-wrap items-center justify-between gap-3 bg-white">
+    <div className="fixed inset-0 z-50 bg-black/60 backdrop-blur-[2px] flex items-center justify-center p-3 sm:p-4 no-print">
+      <div className="studio-panel border rounded-xl shadow-2xl w-full max-w-5xl max-h-[90vh] flex flex-col overflow-hidden">
+        <div className="px-5 py-4 border-b studio-border flex flex-wrap items-center justify-between gap-3 studio-header">
           <div>
-            <h2 className="text-lg font-bold text-stone-900">Modelos Nativos, Meus Modelos & Fichas</h2>
-            <p className="text-xs text-stone-500 mt-0.5">
-              Crie novas fichas, salve seu sistema próprio como modelo ou faça backup completo offline.
+            <h2 className="text-lg font-bold">Modelos Nativos, Disposições & Fichas</h2>
+            <p className="text-xs studio-muted mt-0.5">
+              Escolha o estilo visual e uma das 5 disposições de ficha ao criar para qualquer sistema offline.
             </p>
           </div>
           <div className="flex flex-wrap items-center gap-2">
@@ -83,7 +99,7 @@ export const TemplateGalleryModal: React.FC<TemplateGalleryModalProps> = ({
             <button
               type="button"
               onClick={onSaveAsUserTemplate}
-              className="flex items-center gap-1.5 px-3 py-1.5 rounded-lg border border-[#B43E2B]/40 bg-amber-50/60 hover:bg-amber-100/70 text-xs font-semibold text-[#B43E2B]"
+              className="flex items-center gap-1.5 px-3 py-1.5 rounded-lg border studio-surface text-xs font-semibold studio-accent-text hover:opacity-90"
             >
               <BookmarkPlus className="w-3.5 h-3.5" />
               Salvar Ficha como Modelo
@@ -91,7 +107,7 @@ export const TemplateGalleryModal: React.FC<TemplateGalleryModalProps> = ({
             <button
               type="button"
               onClick={onExportFullBackup}
-              className="flex items-center gap-1.5 px-3 py-1.5 rounded-lg border border-stone-300 bg-white hover:bg-stone-50 text-xs font-semibold text-stone-700"
+              className="flex items-center gap-1.5 px-3 py-1.5 rounded-lg border studio-surface text-xs font-semibold hover:opacity-90"
             >
               <Download className="w-3.5 h-3.5" />
               Backup Completo
@@ -99,7 +115,7 @@ export const TemplateGalleryModal: React.FC<TemplateGalleryModalProps> = ({
             <button
               type="button"
               onClick={() => fileInputRef.current?.click()}
-              className="flex items-center gap-1.5 px-3 py-1.5 rounded-lg border border-stone-300 bg-white hover:bg-stone-50 text-xs font-semibold text-stone-700"
+              className="flex items-center gap-1.5 px-3 py-1.5 rounded-lg border studio-surface text-xs font-semibold hover:opacity-90"
             >
               <FileUp className="w-3.5 h-3.5" />
               Importar JSON
@@ -107,7 +123,7 @@ export const TemplateGalleryModal: React.FC<TemplateGalleryModalProps> = ({
             <button
               type="button"
               onClick={onClose}
-              className="p-1.5 rounded-lg hover:bg-stone-100 text-stone-600"
+              className="p-1.5 rounded-lg studio-surface border hover:opacity-80"
               aria-label="Fechar"
             >
               <X className="w-5 h-5" />
@@ -115,18 +131,18 @@ export const TemplateGalleryModal: React.FC<TemplateGalleryModalProps> = ({
           </div>
         </div>
 
-        <div className="flex-1 overflow-y-auto p-6 space-y-7">
+        <div className="flex-1 overflow-y-auto p-4 sm:p-6 space-y-7">
           {/* User Personal Reusable Templates */}
           {userTemplates.length > 0 && (
             <section>
-              <h3 className="text-xs font-bold uppercase tracking-wider text-stone-500 mb-3">
+              <h3 className="text-xs font-bold uppercase tracking-wider studio-muted mb-3">
                 Meus Modelos Reutilizáveis ({userTemplates.length})
               </h3>
               <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3">
                 {userTemplates.map((tpl) => (
                   <div
                     key={tpl.id}
-                    className="p-3.5 rounded-lg border border-amber-300/80 bg-white flex items-start justify-between gap-2 hover:border-[#B43E2B] transition-colors"
+                    className="p-3.5 rounded-lg border studio-surface flex items-start justify-between gap-2"
                   >
                     <button
                       type="button"
@@ -136,18 +152,18 @@ export const TemplateGalleryModal: React.FC<TemplateGalleryModalProps> = ({
                       }}
                       className="min-w-0 flex-1 text-left"
                     >
-                      <div className="text-xs font-bold text-stone-900 truncate flex items-center gap-1.5">
-                        <Sparkles className="w-3.5 h-3.5 text-[#B43E2B] shrink-0" />
+                      <div className="text-xs font-bold truncate flex items-center gap-1.5">
+                        <Sparkles className="w-3.5 h-3.5 studio-accent-text shrink-0" />
                         {tpl.name}
                       </div>
-                      <div className="text-[11px] text-stone-500 mt-1">
+                      <div className="text-[11px] studio-muted mt-1">
                         {tpl.systemName} · Criar nova ficha
                       </div>
                     </button>
                     <button
                       type="button"
                       onClick={() => onDeleteUserTemplate(tpl.id)}
-                      className="p-1 text-stone-400 hover:text-red-600 shrink-0"
+                      className="p-1 studio-muted hover:text-red-500 shrink-0"
                       title="Excluir modelo pessoal"
                     >
                       <Trash2 className="w-3.5 h-3.5" />
@@ -161,7 +177,7 @@ export const TemplateGalleryModal: React.FC<TemplateGalleryModalProps> = ({
           {/* Saved Sheets */}
           {savedSheets.length > 0 && (
             <section>
-              <h3 className="text-xs font-bold uppercase tracking-wider text-stone-500 mb-3">
+              <h3 className="text-xs font-bold uppercase tracking-wider studio-muted mb-3">
                 Fichas Salvas neste Navegador ({savedSheets.length})
               </h3>
               <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3">
@@ -170,8 +186,8 @@ export const TemplateGalleryModal: React.FC<TemplateGalleryModalProps> = ({
                   return (
                     <div
                       key={s.id}
-                      className={`p-3.5 rounded-lg border bg-white flex items-start justify-between gap-2 transition-colors ${
-                        isCurrent ? 'border-[#B43E2B] ring-1 ring-[#B43E2B]/30' : 'border-stone-200 hover:border-stone-400'
+                      className={`p-3.5 rounded-lg border studio-surface flex items-start justify-between gap-2 transition-colors ${
+                        isCurrent ? 'ring-2 ring-[var(--app-accent)]' : ''
                       }`}
                     >
                       <button
@@ -182,11 +198,11 @@ export const TemplateGalleryModal: React.FC<TemplateGalleryModalProps> = ({
                         }}
                         className="min-w-0 flex-1 text-left"
                       >
-                        <div className="text-xs font-bold text-stone-900 truncate flex items-center gap-1.5">
-                          <FolderOpen className="w-3.5 h-3.5 text-[#B43E2B] shrink-0" />
+                        <div className="text-xs font-bold truncate flex items-center gap-1.5">
+                          <FolderOpen className="w-3.5 h-3.5 studio-accent-text shrink-0" />
                           {s.name}
                         </div>
-                        <div className="text-[11px] text-stone-500 mt-1 flex items-center gap-1.5">
+                        <div className="text-[11px] studio-muted mt-1 flex items-center gap-1.5">
                           <span>{s.systemName}</span>
                           <span aria-hidden="true">·</span>
                           <span>{s.pages.length} pág.</span>
@@ -196,7 +212,7 @@ export const TemplateGalleryModal: React.FC<TemplateGalleryModalProps> = ({
                         <button
                           type="button"
                           onClick={() => onDeleteSavedSheet(s.id)}
-                          className="p-1 text-stone-400 hover:text-red-600 shrink-0"
+                          className="p-1 studio-muted hover:text-red-500 shrink-0"
                           title="Excluir ficha salva"
                         >
                           <Trash2 className="w-3.5 h-3.5" />
@@ -209,34 +225,135 @@ export const TemplateGalleryModal: React.FC<TemplateGalleryModalProps> = ({
             </section>
           )}
 
-          {/* Native System Presets */}
-          <section>
-            <h3 className="text-xs font-bold uppercase tracking-wider text-stone-500 mb-3">
-              Criar Nova Ficha a partir de Sistema Nativo ({SYSTEM_PRESETS.length})
-            </h3>
+          {/* Native System Presets with 5 Layout Variants + 12 Paper Themes selector */}
+          <section className="space-y-4">
+            <div className="flex flex-wrap items-end justify-between gap-3">
+              <div>
+                <h3 className="text-xs font-bold uppercase tracking-wider studio-muted">
+                  Criar Nova Ficha a partir de Sistema Nativo ({SYSTEM_PRESETS.length})
+                </h3>
+                <p className="text-[11px] studio-muted mt-0.5">
+                  Personalize abaixo a disposição dos blocos e o tema de papel antes de clicar no sistema desejado.
+                </p>
+              </div>
+            </div>
+
+            <div className="p-3.5 rounded-xl border studio-surface grid grid-cols-1 md:grid-cols-2 gap-3.5">
+              <div>
+                <label className="text-[11px] font-bold block mb-1.5">
+                  Disposição Inicial dos Blocos (5 Modelos por Sistema)
+                </label>
+                <div className="grid grid-cols-1 gap-1">
+                  {SYSTEM_LAYOUT_VARIANTS.map((lv) => {
+                    const active = chosenLayout === lv.id;
+                    return (
+                      <button
+                        key={lv.id}
+                        type="button"
+                        onClick={() => setChosenLayout(lv.id)}
+                        className={`px-2.5 py-1.5 rounded-md border text-left transition-colors ${
+                          active
+                            ? 'studio-accent-btn font-semibold'
+                            : 'studio-input hover:opacity-85'
+                        }`}
+                      >
+                        <div className="text-[11px] leading-tight">{lv.name}</div>
+                        <div
+                          className={`text-[10px] leading-tight mt-0.5 ${
+                            active ? 'opacity-90' : 'studio-muted'
+                          }`}
+                        >
+                          {lv.subtitle}
+                        </div>
+                      </button>
+                    );
+                  })}
+                </div>
+              </div>
+
+              <div className="flex flex-col justify-between gap-2">
+                <div>
+                  <label className="text-[11px] font-bold block mb-1.5">
+                    Tema Visual da Folha & Moldura (12 Temas)
+                  </label>
+                  <select
+                    value={chosenPaperTheme}
+                    onChange={(e) =>
+                      setChosenPaperTheme(e.target.value as PaperThemeId | 'preset_default')
+                    }
+                    className="w-full px-2.5 py-2 text-xs rounded-md border studio-input focus:outline-none"
+                  >
+                    <option value="preset_default">Usar tema padrão de cada sistema</option>
+                    {(Object.keys(PAPER_THEMES) as PaperThemeId[]).map((tid) => {
+                      const pt = PAPER_THEMES[tid];
+                      return (
+                        <option key={tid} value={tid}>
+                          {pt.name} — {pt.subtitle}
+                        </option>
+                      );
+                    })}
+                  </select>
+                </div>
+
+                <div className="grid grid-cols-4 sm:grid-cols-6 gap-1.5 pt-1">
+                  {(Object.keys(PAPER_THEMES) as PaperThemeId[]).map((tid) => {
+                    const pt = PAPER_THEMES[tid];
+                    const selected = chosenPaperTheme === tid;
+                    return (
+                      <button
+                        key={tid}
+                        type="button"
+                        onClick={() => setChosenPaperTheme(tid)}
+                        title={`${pt.name} (${pt.subtitle})`}
+                        className={`p-1.5 rounded border text-left transition-all ${
+                          selected
+                            ? 'ring-2 ring-[var(--app-accent)] studio-surface'
+                            : 'studio-input opacity-85 hover:opacity-100'
+                        }`}
+                      >
+                        <div className="flex items-center gap-1">
+                          <span
+                            className="w-3.5 h-3.5 rounded-full border border-black/20 shrink-0"
+                            style={{ backgroundColor: pt.pageBg }}
+                          />
+                          <span
+                            className="w-2.5 h-2.5 rounded-full border border-black/20 shrink-0"
+                            style={{ backgroundColor: pt.accent }}
+                          />
+                        </div>
+                        <div className="text-[9.5px] font-medium truncate mt-1">
+                          {pt.name.split(' ')[0]}
+                        </div>
+                      </button>
+                    );
+                  })}
+                </div>
+              </div>
+            </div>
+
             <div className="grid grid-cols-1 md:grid-cols-2 gap-3.5">
               {SYSTEM_PRESETS.map((preset) => (
                 <button
                   key={preset.id}
                   type="button"
                   onClick={() => {
-                    onSelectPreset(preset);
+                    onSelectPreset(preset, chosenLayout, chosenPaperTheme);
                     onClose();
                   }}
-                  className="group p-4 rounded-xl bg-white border border-stone-200 hover:border-[#B43E2B] text-left transition-all flex flex-col justify-between gap-3"
+                  className="group p-4 rounded-xl studio-surface border hover:ring-2 hover:ring-[var(--app-accent)] text-left transition-all flex flex-col justify-between gap-3"
                 >
                   <div>
                     <div className="flex items-center justify-between gap-2">
-                      <span className="text-sm font-bold text-stone-900 group-hover:text-[#B43E2B] transition-colors">
+                      <span className="text-sm font-bold group-hover:underline">
                         {preset.name}
                       </span>
-                      <Plus className="w-4 h-4 text-stone-400 group-hover:text-[#B43E2B] shrink-0" />
+                      <Plus className="w-4 h-4 studio-muted shrink-0" />
                     </div>
-                    <p className="text-xs text-stone-600 mt-1.5 leading-relaxed">
+                    <p className="text-xs studio-muted mt-1.5 leading-relaxed">
                       {preset.description}
                     </p>
                   </div>
-                  <div className="flex flex-wrap items-center gap-x-2 gap-y-1 text-[11px] text-stone-500 pt-2 border-t border-stone-100">
+                  <div className="flex flex-wrap items-center gap-x-2 gap-y-1 text-[11px] studio-muted pt-2 border-t studio-border">
                     {preset.highlights.map((h, i) => (
                       <React.Fragment key={h}>
                         {i > 0 && <span aria-hidden="true">·</span>}

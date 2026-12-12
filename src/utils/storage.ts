@@ -1,8 +1,42 @@
-import { SheetDocument, UserTemplate } from '../types/sheet';
+import { AppThemeId, SheetDocument, UserTemplate } from '../types/sheet';
 
 const STORAGE_KEY_SHEETS = 'forja_fichas_rpg_sheets_v3';
 const STORAGE_KEY_ACTIVE = 'forja_fichas_rpg_active_id_v3';
 const STORAGE_KEY_USER_TEMPLATES = 'forja_fichas_rpg_user_templates_v1';
+const STORAGE_KEY_APP_THEME = 'forja_fichas_rpg_app_theme_v1';
+const STORAGE_KEY_INK_SAVER = 'forja_fichas_rpg_ink_saver_v1';
+
+export function loadAppTheme(): AppThemeId {
+  try {
+    return (localStorage.getItem(STORAGE_KEY_APP_THEME) as AppThemeId) || 'atelier_pergaminho';
+  } catch {
+    return 'atelier_pergaminho';
+  }
+}
+
+export function saveAppTheme(themeId: AppThemeId): void {
+  try {
+    localStorage.setItem(STORAGE_KEY_APP_THEME, themeId);
+  } catch {
+    // ignore
+  }
+}
+
+export function loadInkSaverPrint(): boolean {
+  try {
+    return localStorage.getItem(STORAGE_KEY_INK_SAVER) === '1';
+  } catch {
+    return false;
+  }
+}
+
+export function saveInkSaverPrint(enabled: boolean): void {
+  try {
+    localStorage.setItem(STORAGE_KEY_INK_SAVER, enabled ? '1' : '0');
+  } catch {
+    // ignore
+  }
+}
 
 export function loadSavedSheets(): SheetDocument[] {
   try {
