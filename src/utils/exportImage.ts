@@ -1,3 +1,4 @@
+import { attributeValues, resolveDerived } from './derivedValue';
 import { escapeXml } from './xml';
 import { saveFile } from './saveFile';
 import { pageArtworkSvg, svgOrientation } from './pageArtwork';
@@ -143,7 +144,7 @@ function renderShapeSvg(zone: SheetZone): string {
   return shapeSvg + renderCornerOrnamentsSvg(zone);
 }
 
-function renderZoneContentSvg(zone: SheetZone, fontFamily: string, blank: boolean): string {
+function renderZoneContentSvg(zone: SheetZone, fontFamily: string, blank: boolean, attributes: ReadonlyMap<string, number>): string {
   const insets = getShapeSafeInsets(zone);
   const centerTitle = zone.style.titleAlign === 'center' || insets.headerCenterRecommended;
 
@@ -222,7 +223,7 @@ function renderZoneContentSvg(zone: SheetZone, fontFamily: string, blank: boolea
         const cx = xStart + col * cellW + cellW / 2;
         const cy = curY + row * 34;
         lines += `<text x="${cx}" y="${cy}" text-anchor="middle" fill="${escapeXml(zone.style.textColor)}" opacity="0.7" font-family="sans-serif" font-size="9">${escapeXml(it.label)}</text>`;
-        lines += `<text x="${cx}" y="${cy + 14}" text-anchor="middle" fill="${escapeXml(zone.style.textColor)}" font-family="monospace" font-size="12" font-weight="700">${escapeXml(blank ? '____' : it.value)}</text>`;
+        lines += `<text x="${cx}" y="${cy + 14}" text-anchor="middle" fill="${escapeXml(zone.style.textColor)}" font-family="monospace" font-size="12" font-weight="700">${escapeXml(blank ? '____' : resolveDerived(it.value, attributes))}</text>`;
       });
       curY += Math.ceil(d.items.length / cols) * 34 + 6;
     } else if (d.type === 'tracker') {
@@ -300,7 +301,7 @@ function renderZoneContentSvg(zone: SheetZone, fontFamily: string, blank: boolea
       curY += 13;
       for (const row of d.rows) {
         d.columns.forEach((_, ci) => {
-          const val = blank ? '___' : row[ci] || '';
+          const val = blank && !(d.keepFirstColumn && ci === 0) ? '___' : row[ci] || '';
           lines += `<text x="${xStart + ci * cw}" y="${curY}" fill="${escapeXml(zone.style.textColor)}" font-family="monospace" font-size="9.5">${escapeXml(val.slice(0, 18))}</text>`;
         });
         curY += 14;
@@ -375,6 +376,7 @@ export function buildPageSvgString(
   blank = false,
   inkSaver = false
 ): string {
+  const attributes = attributeValues(doc);
   const geom = getDocumentCanvasGeometry(doc);
   const rawTheme = PAPER_THEMES[doc.paperTheme] || PAPER_THEMES.crisp;
   const theme = inkSaver && rawTheme.isDark ? PAPER_THEMES.ink_minimal : rawTheme;
@@ -410,7 +412,7 @@ export function buildPageSvgString(
               },
             }
           : rawZ;
-      return `${renderShapeSvg(z)}\n${renderZoneContentSvg(z, fontFamily, blank)}`;
+      return `${renderShapeSvg(z)}\n${renderZoneContentSvg(z, fontFamily, blank, attributes)}`;
     })
     .join('\n');
 

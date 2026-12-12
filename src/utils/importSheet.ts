@@ -1,3 +1,4 @@
+import { libraryImage } from '../data/artLibrary';
 import { PAPER_THEMES } from '../data/presets/themes';
 import type { SheetDocument, UserTemplate } from '../types/sheet';
 import type { FullBackupPayload } from './storage';
@@ -78,7 +79,7 @@ export function isSheet(value: unknown): value is SheetDocument {
 }
 
 function validArtwork(item: unknown): boolean {
-  return shape(item) && validTransform(item) && strings(item.id) && strings(item.name) && image(item.dataUrl) &&
+  return shape(item) && validTransform(item) && strings(item.id) && strings(item.name) && (item.assetId === undefined ? image(item.dataUrl) : strings(item.assetId) && !!libraryImage(item.assetId)) &&
     ['stamp', 'watermark', 'pattern'].includes(String(item.kind)) &&
     ['x', 'y', 'width', 'height', 'rotation', 'opacity'].every(key => number(item[key])) &&
     number(item.width) && item.width > 0 && number(item.height) && item.height > 0 &&

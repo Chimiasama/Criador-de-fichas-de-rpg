@@ -27,6 +27,7 @@ interface LiveRect {
 
 interface ZoneContainerProps {
   zone: SheetZone;
+  attributes?: ReadonlyMap<string, number>;
   otherZones: SheetZone[];
   pageWidth: number;
   pageHeight: number;
@@ -58,6 +59,7 @@ type ResizeHandle = 'se' | 'sw' | 'e' | 'w' | 's';
 
 export const ZoneContainer: React.FC<ZoneContainerProps> = ({
   zone,
+  attributes,
   otherZones,
   pageWidth,
   pageHeight,
@@ -705,6 +707,7 @@ export const ZoneContainer: React.FC<ZoneContainerProps> = ({
           <div className="space-y-2 min-h-0">
             {zone.widgets.map((widget, idx) => (
               <WidgetRenderer
+                attributes={attributes}
                 key={widget.id}
                 widget={widget}
                 index={idx}
@@ -744,6 +747,12 @@ export const ZoneContainer: React.FC<ZoneContainerProps> = ({
           </div>
         </div>
       </div>
+
+      {!isEditMode && overflowDelta > 0 && (
+        <span className="preview-cut-warning no-print absolute top-0 right-0 z-40 hidden bg-amber-200 px-1 text-xs text-stone-900">
+          Corte (+{overflowDelta}px)
+        </span>
+      )}
 
       {/* Overflow Warning & 1-Click Auto-Fit / Compact Text in Edit Mode */}
       {isEditMode && overflowDelta > 0 && (

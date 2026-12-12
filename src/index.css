@@ -95,6 +95,12 @@
 }
 
 /* Print optimization: show only the sheet pages cleanly */
+@media screen {
+  .print-preview .preview-cut-warning {
+    display: block;
+  }
+}
+
 @media print {
   .print-shell {
     display: block !important;

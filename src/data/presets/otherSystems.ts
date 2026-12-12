@@ -704,6 +704,7 @@ export function createCyberpunkDocument(): SheetDocument {
                     { id: 'des', name: 'Destreza', abbr: 'DES', value: 7 },
                     { id: 'tec', name: 'Técnica', abbr: 'TEC', value: 5 },
                     { id: 'emp', name: 'Empatia', abbr: 'EMP', value: 5 },
+                    { id: 'cool', name: 'Sangue Frio', abbr: 'SFR', value: 6 },
                     { id: 'mov', name: 'Movimento', abbr: 'MOV', value: 6 },
                     { id: 'cor', name: 'Corpo', abbr: 'COR', value: 7 },
                     { id: 'sor', name: 'Sorte', abbr: 'SOR', value: 6 },

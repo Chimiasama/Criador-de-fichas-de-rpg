@@ -1,7 +1,7 @@
 import { GeometricLayoutTemplate, PaperThemeId, SystemPresetInfo } from '../../types/sheet';
 import { createSwadeDocument } from './swade';
 import { createDnd35Document } from './dnd35';
-import { createDnd5eDocument } from './dnd5e';
+import { createDndEdition, createW5Document, createReusable, decorate, reviewPreset } from './expanded';
 import {
   createBladesDocument,
   createCoc7eDocument,
@@ -20,7 +20,7 @@ import {
 import { makeZoneStyle } from './themes';
 import { uid } from '../../utils/storage';
 
-export const SYSTEM_PRESETS: SystemPresetInfo[] = [
+const basePresets: SystemPresetInfo[] = [
   {
     id: 'swade',
     name: 'Savage Worlds — Edição Aventura (SWADE)',
@@ -45,7 +45,7 @@ export const SYSTEM_PRESETS: SystemPresetInfo[] = [
   },
   {
     id: 'dnd35',
-    name: 'Dungeons & Dragons 3.0 / 3.5 (OGL SRD)',
+    name: 'Dungeons & Dragons 3.5 (SRD)',
     shortName: 'D&D 3.5 OGL',
     edition: 'OGL / SRD 3.5',
     description:
@@ -56,14 +56,14 @@ export const SYSTEM_PRESETS: SystemPresetInfo[] = [
   },
   {
     id: 'dnd5e',
-    name: 'Dungeons & Dragons 5ª Edição (OGL)',
+    name: 'Dungeons & Dragons 5e · 2014',
     shortName: 'D&D 5e OGL',
     edition: 'SRD 5.1',
     description:
       'Estrutura enxuta com bônus de proficiência, 18 perícias, testes contra a morte, ataques, conjuração e características de classe.',
     accentColor: '#1E3A5F',
     highlights: ['18 Perícias', 'Testes Morte', 'CA & Iniciativa', 'Ataques'],
-    createDocument: createDnd5eDocument,
+    createDocument: () => createDndEdition(false),
   },
   {
     id: 'tormenta20',
@@ -89,7 +89,7 @@ export const SYSTEM_PRESETS: SystemPresetInfo[] = [
   },
   {
     id: 'osr_a5',
-    name: 'OSR / Old Dragon 2 (Ficha de Bolso Meio A4)',
+    name: 'Old Dragon 2 · Ficha de bolso',
     shortName: 'OSR Meio A4',
     edition: 'Meio A4 (A5)',
     description:
@@ -100,9 +100,9 @@ export const SYSTEM_PRESETS: SystemPresetInfo[] = [
   },
   {
     id: 'vampire',
-    name: 'Storyteller / Vampiro (d10)',
+    name: 'Vampiro · A Máscara (5ª edição)',
     shortName: 'Vampiro / Storyteller',
-    edition: 'Storyteller',
+    edition: 'V5',
     description:
       'Atributos em bolinhas (1–5), Vitalidade, Força de Vontade, Humanidade, Fome, Disciplinas e selo circular em tema Obsidiana.',
     accentColor: '#DC2626',
@@ -148,9 +148,9 @@ export const SYSTEM_PRESETS: SystemPresetInfo[] = [
     shortName: 'Cyberpunk RED',
     edition: 'RED',
     description:
-      'Terminal brutalista com 9 Estatísticas, Blindagem (SP Cabeça/Corpo), Humanidade, Cibernéticos, Armamento e perícias.',
+      'Terminal brutalista com 10 Estatísticas, Blindagem (SP Cabeça/Corpo), Humanidade, Cibernéticos, Armamento e perícias.',
     accentColor: '#DC2626',
-    highlights: ['9 Estatísticas', 'Blindagem SP', 'Cibernéticos', 'Armas & CdT'],
+    highlights: ['10 Estatísticas', 'Blindagem SP', 'Cibernéticos', 'Armas & CdT'],
     createDocument: createCyberpunkDocument,
   },
   {
@@ -176,6 +176,25 @@ export const SYSTEM_PRESETS: SystemPresetInfo[] = [
     createDocument: createCustomGeometricDocument,
   },
 ];
+
+const extraPresets: [SystemPresetInfo['id'], string, string, () => ReturnType<SystemPresetInfo['createDocument']>][] = [
+  ['dnd2024', 'D&D 5e · 2024', 'SRD 5.2', () => createDndEdition(true)],
+  ['w5', 'Lobisomem · O Apocalipse', '5ª edição · três páginas ilustradas', createW5Document],
+  ['pf2e', 'Pathfinder 2e', 'Remaster', () => createReusable('pf2e')],
+  ['dw', 'Dungeon World', 'PbtA', () => createReusable('dw')],
+  ['crew', 'Blades in the Dark · Tripulação', 'Ficha de grupo', () => createReusable('crew')],
+  ['npc', 'NPC', 'Modelo universal', () => createReusable('npc')],
+  ['creature', 'Criatura', 'Modelo universal', () => createReusable('creature')],
+  ['party', 'Grupo de aventureiros', 'Modelo universal', () => createReusable('party')],
+  ['vehicle', 'Veículo', 'Modelo universal', () => createReusable('vehicle')],
+];
+
+export const SYSTEM_PRESETS: SystemPresetInfo[] = [
+  ...basePresets,
+  ...extraPresets.map(([id, name, edition, createDocument]) => ({
+    id, name, shortName: name, edition, description: edition, accentColor: '#694437', highlights: [], createDocument,
+  })),
+].map(preset => ({ ...preset, createDocument: () => decorate(reviewPreset(preset.createDocument())) }));
 
 export function buildGeometricLayoutTemplates(theme: PaperThemeId): GeometricLayoutTemplate[] {
   return [

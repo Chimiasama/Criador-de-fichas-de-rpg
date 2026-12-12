@@ -1,3 +1,4 @@
+import { resolveDerived } from '../../utils/derivedValue';
 import React from 'react';
 import { Check, Plus, Trash2 } from 'lucide-react';
 import { AdvanceItem, AmmoItem, DerivedItem, HeaderField, PowerItem, TraitItem } from '../../types/sheet';
@@ -76,6 +77,7 @@ export const HeaderWidget: React.FC<HeaderWidgetProps> = ({
 };
 
 interface DerivedWidgetProps {
+  attributes?: ReadonlyMap<string, number>;
   columns: 1 | 2 | 3 | 4;
   items: DerivedItem[];
   isEditMode: boolean;
@@ -85,6 +87,7 @@ interface DerivedWidgetProps {
 }
 
 export const DerivedWidget: React.FC<DerivedWidgetProps> = ({
+  attributes = new Map(),
   columns,
   items,
   isEditMode,
@@ -133,7 +136,9 @@ export const DerivedWidget: React.FC<DerivedWidgetProps> = ({
             />
             <input
               type="text"
-              value={isBlankPrint ? '' : item.value}
+              title={isEditMode ? 'Digite um valor ou use uma fórmula como =DES+2' : undefined}
+              value={isBlankPrint ? '' : isEditMode ? item.value : resolveDerived(item.value, attributes)}
+              readOnly={!isEditMode && item.value.startsWith('=')}
               onChange={(e) => updateItem(item.id, { value: e.target.value })}
               className="block w-full text-center bg-transparent font-mono-tabular text-sm font-bold leading-tight focus:outline-none my-0.5 min-h-[16px]"
             />
@@ -636,6 +641,7 @@ export const DividerWidget: React.FC<DividerWidgetProps> = ({
 };
 
 interface TableWidgetProps {
+  keepFirstColumn?: boolean;
   columns: string[];
   rows: string[][];
   isEditMode: boolean;
@@ -645,6 +651,7 @@ interface TableWidgetProps {
 }
 
 export const TableWidget: React.FC<TableWidgetProps> = ({
+  keepFirstColumn = false,
   columns,
   rows,
   isEditMode,
@@ -704,7 +711,7 @@ export const TableWidget: React.FC<TableWidgetProps> = ({
                 <td key={ci} className={`border ${borderCls} px-1.5 py-0.5`}>
                   <input
                     type="text"
-                    value={isBlankPrint ? '' : row[ci] ?? ''}
+                    value={isBlankPrint && !(keepFirstColumn && ci === 0) ? '' : row[ci] ?? ''}
                     onChange={(e) => updateCell(ri, ci, e.target.value)}
                     className="w-full bg-transparent text-[10.5px] font-mono-tabular leading-tight focus:outline-none min-h-[14px]"
                   />

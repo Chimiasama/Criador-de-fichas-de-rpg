@@ -1,3 +1,5 @@
+import { pageArtworkSvg } from '../../utils/pageArtwork';
+import type { PaperSizeId } from '../../types/sheet';
 import React, { useMemo, useRef, useState } from 'react';
 import { BookmarkPlus, Download, FileUp, FolderOpen, Plus, Sparkles, Trash2, X } from 'lucide-react';
 import { SYSTEM_PRESETS } from '../../data/presets';
@@ -23,7 +25,9 @@ interface TemplateGalleryModalProps {
   onSelectPreset: (
     preset: SystemPresetInfo,
     layoutVariant?: LayoutVariantId,
-    themeOverride?: PaperThemeId | 'preset_default'
+    themeOverride?: PaperThemeId | 'preset_default',
+    keepExample?: boolean,
+    paperSize?: PaperSizeId
   ) => void;
   onOpenSavedSheet: (id: string) => void;
   onDeleteSavedSheet: (id: string) => void;
@@ -57,6 +61,9 @@ export const TemplateGalleryModal: React.FC<TemplateGalleryModalProps> = ({
 }) => {
   const fileInputRef = useRef<HTMLInputElement>(null);
   const [chosenLayout, setChosenLayout] = useState<LayoutVariantId>('classic_official');
+  const [search, setSearch] = useState('');
+  const [keepExample, setKeepExample] = useState(true);
+  const [paperSize, setPaperSize] = useState<PaperSizeId | ''>('');
   const [chosenPaperTheme, setChosenPaperTheme] = useState<PaperThemeId | 'preset_default'>(
     'preset_default'
   );
@@ -322,7 +329,7 @@ export const TemplateGalleryModal: React.FC<TemplateGalleryModalProps> = ({
                 </div>
                 <button type="button" className="studio-accent-btn rounded px-3 py-1.5 mt-2 text-xs" onClick={() => {
                   const preset = SYSTEM_PRESETS.find(item => item.id === 'custom')!;
-                  onSelectPreset(preset, chosenLayout, chosenPaperTheme);
+                  onSelectPreset(preset, chosenLayout, chosenPaperTheme, keepExample, paperSize || undefined);
                   close();
                 }}>Criar ficha com este layout</button>
               </div>
@@ -387,8 +394,24 @@ export const TemplateGalleryModal: React.FC<TemplateGalleryModalProps> = ({
               </div>
             </div>
 
+            <div className="flex flex-wrap gap-3 items-center text-sm">
+              <input className="studio-input rounded border p-2" aria-label="Buscar modelos" placeholder="Buscar sistema ou modelo"
+                value={search} onChange={event => setSearch(event.target.value)} />
+              <label>Formato do papel <select className="studio-input rounded border p-2" value={paperSize}
+                onChange={event => setPaperSize(event.target.value as PaperSizeId | '')}>
+                <option value="">Padrão do modelo</option>
+                <option value="a5">A5</option><option value="a4">A4</option><option value="a3">A3</option>
+              </select></label>
+              <label>Preenchimento <select className="studio-input rounded border p-2" value={keepExample ? 'example' : 'blank'}
+                onChange={event => setKeepExample(event.target.value === 'example')}>
+                <option value="example">Personagem de exemplo, quando disponível</option>
+                <option value="blank">Ficha em branco com arte</option>
+              </select></label>
+            </div>
             <div className="grid grid-cols-1 md:grid-cols-2 gap-3.5">
               {SYSTEM_PRESETS.map((preset, index) => {
+                const normalize = (text: string) => text.toLowerCase().normalize('NFD').replace(/\p{M}/gu, '');
+                if (!normalize(`${preset.name} ${preset.edition}`).includes(normalize(search.trim()))) return null;
                 const { geometry, doc, page } = previews[index];
                 const paper = PAPER_THEMES[chosenPaperTheme === 'preset_default' ? doc.paperTheme : chosenPaperTheme];
                 return (
@@ -396,7 +419,7 @@ export const TemplateGalleryModal: React.FC<TemplateGalleryModalProps> = ({
                     key={preset.id}
                     type="button"
                     onClick={() => {
-                      onSelectPreset(preset, chosenLayout, chosenPaperTheme);
+                      onSelectPreset(preset, chosenLayout, chosenPaperTheme, keepExample, paperSize || undefined);
                       close();
                     }}
                     className="group p-4 rounded-xl studio-surface border hover:ring-2 hover:ring-[var(--app-accent)] text-left transition-all flex flex-col justify-between gap-3"
@@ -409,6 +432,7 @@ export const TemplateGalleryModal: React.FC<TemplateGalleryModalProps> = ({
                           <rect key={zone.id} x={zone.x} y={zone.y} width={zone.w} height={zone.h}
                             rx={8} fill={paper.defaultZoneBg} stroke={paper.defaultZoneBorder} strokeWidth={6} />
                         ))}
+                        <g dangerouslySetInnerHTML={{ __html: pageArtworkSvg(page.artwork ?? [], 'foreground', geometry.logicalW, geometry.logicalH, `gallery-${index}`) }} />
                       </svg>
                       <div className="min-w-0">
                       <div className="flex items-center justify-between gap-2">

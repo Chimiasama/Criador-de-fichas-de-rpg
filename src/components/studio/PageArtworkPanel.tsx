@@ -1,3 +1,5 @@
+import { artLibrary, libraryImage } from '../../data/artLibrary';
+import { artwork as createArtwork } from '../../data/presets/expanded';
 import { ImageTransformControls } from './ImageTransformControls';
 import { useId, useRef, useState } from 'react';
 import type { PageArtwork } from '../../types/sheet';
@@ -36,6 +38,8 @@ export function PageArtworkPanel({ artwork, pageWidth, pageHeight, onPortrait, o
   const inputId = useId();
   const [kind, setKind] = useState<ImageUse>('portrait');
   const [selected, setSelected] = useState(artwork.at(-1)?.id ?? '');
+  const [libraryOpen, setLibraryOpen] = useState(false);
+  const [search, setSearch] = useState('');
   const [error, setError] = useState('');
   const drag = useRef<{ x: number; y: number; pointer: number } | null>(null);
   const [offset, setOffset] = useState({ x: 0, y: 0 });
@@ -90,6 +94,36 @@ export function PageArtworkPanel({ artwork, pageWidth, pageHeight, onPortrait, o
             if (file) void upload(file);
           }} />
       </div>
+      <button type="button" aria-expanded={libraryOpen} className="rounded border px-3 py-2 text-sm"
+        onClick={() => setLibraryOpen(open => !open)}>Biblioteca de arte</button>
+      {libraryOpen && <div className="space-y-2">
+        <input aria-label="Buscar arte" placeholder="Buscar por nome ou tema" value={search}
+          className="studio-input w-full rounded border p-2 text-sm" onChange={event => setSearch(event.target.value)} />
+        {kind === 'portrait' && !active && <p className="text-xs">A biblioteca insere carimbos quando o uso está em Retrato.</p>}
+        <div className="grid grid-cols-3 gap-1">
+          {artLibrary.filter(([, name, theme]) => `${name} ${theme}`.toLowerCase().normalize('NFD').replace(/\p{M}/gu, '')
+            .includes(search.toLowerCase().normalize('NFD').replace(/\p{M}/gu, ''))).map(([id, name]) => (
+            <button key={id} type="button" className="rounded border p-1 text-xs"
+              onClick={() => {
+                if (active) {
+                  if (!active.locked) onUpdate(active.id, { assetId: id, dataUrl: '', name });
+                  return;
+                }
+                const use = kind === 'portrait' ? 'stamp' : kind;
+                const size = use === 'pattern' ? 64 : 180;
+                const item = createArtwork(id, name, use === 'pattern' ? 0 : (pageWidth - size) / 2,
+                  use === 'pattern' ? 0 : (pageHeight - size) / 2, size, use, use === 'stamp' ? 1 : 0.18);
+                onAdd(item);
+                setSelected(item.id);
+              }} disabled={active?.locked}
+              aria-label={`${active ? 'Substituir por' : 'Inserir'} ${name}`}>
+              <img src={libraryImage(id)} alt="" className="mx-auto size-12 rounded bg-white" />
+              {name}
+            </button>
+          ))}
+        </div>
+        {active && <button type="button" className="underline text-xs" onClick={() => setSelected('')}>Inserir outra imagem da biblioteca</button>}
+      </div>}
       {error && <p role="alert" className="text-sm text-red-600">{error}</p>}
       {artwork.length > 0 && <label className="block text-sm">Imagem selecionada
         <select aria-label="Imagem selecionada" className="studio-input block w-full rounded border p-1" value={active?.id ?? ''} onChange={event => setSelected(event.target.value)}>
@@ -129,7 +163,7 @@ export function PageArtworkPanel({ artwork, pageWidth, pageHeight, onPortrait, o
               setOffset({ x: 0, y: 0 });
             }}>
             <g transform={`translate(${active.x + offset.x + active.width / 2} ${active.y + offset.y + active.height / 2}) rotate(${active.rotation}) scale(${active.flipX ? -1 : 1} ${active.flipY ? -1 : 1})`}>
-              <image href={active.dataUrl} x={-active.width / 2} y={-active.height / 2} width={active.width} height={active.height} />
+              <image href={libraryImage(active.assetId) ?? active.dataUrl} x={-active.width / 2} y={-active.height / 2} width={active.width} height={active.height} />
               <rect x={-active.width / 2} y={-active.height / 2} width={active.width} height={active.height} fill="none" stroke="#984328" strokeWidth={3} />
             </g>
           </svg>

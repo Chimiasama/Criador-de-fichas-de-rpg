@@ -20,6 +20,7 @@ import {
 
 interface WidgetRendererProps {
   widget: SheetWidget;
+  attributes?: ReadonlyMap<string, number>;
   index: number;
   totalCount: number;
   imageFrameHeight?: number;
@@ -38,6 +39,7 @@ interface WidgetRendererProps {
 
 export const WidgetRenderer: React.FC<WidgetRendererProps> = ({
   widget,
+  attributes,
   index,
   totalCount,
   imageFrameHeight = 120,
@@ -163,6 +165,7 @@ export const WidgetRenderer: React.FC<WidgetRendererProps> = ({
 
       {data.type === 'derived' && (
         <DerivedWidget
+          attributes={attributes}
           columns={data.columns}
           items={data.items}
           isEditMode={isEditMode}
@@ -247,6 +250,7 @@ export const WidgetRenderer: React.FC<WidgetRendererProps> = ({
 
       {data.type === 'table' && (
         <TableWidget
+          keepFirstColumn={data.keepFirstColumn}
           columns={data.columns}
           rows={data.rows}
           isEditMode={isEditMode}

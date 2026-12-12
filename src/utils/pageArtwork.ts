@@ -1,3 +1,4 @@
+import { libraryImage } from "../data/artLibrary";
 import type { ImageTransform, PageArtwork } from '../types/sheet';
 
 export function svgOrientation(item: ImageTransform, cx: number, cy: number): string {
@@ -14,9 +15,11 @@ export function pageArtworkSvg(
 ): string {
   return artwork.map((item, index) => {
     if ((item.kind === 'stamp') !== (layer === 'foreground')) return '';
-    if (!/^data:image\/(?:png|jpeg|webp|gif|avif|bmp);base64,[a-z0-9+/=]+$/i.test(item.dataUrl)) return '';
+    const builtIn = libraryImage(item.assetId);
+    if (!builtIn && !/^data:image\/(?:png|jpeg|webp|gif|avif|bmp);base64,[a-z0-9+/=]+$/i.test(item.dataUrl)) return '';
 
-    const { x, y, width: w, height: h, rotation, opacity, dataUrl } = item;
+    const { x, y, width: w, height: h, rotation, opacity } = item;
+    const dataUrl = builtIn ?? item.dataUrl;
     const image = (left: number, top: number) =>
       `<image href="${dataUrl}" x="${left}" y="${top}" width="${w}" height="${h}" preserveAspectRatio="xMidYMid meet" />`;
 

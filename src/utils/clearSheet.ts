@@ -16,7 +16,7 @@ function clearWidget(data: WidgetData): WidgetData {
     case 'powers': return { ...data, items: [] };
     case 'ammo': return { ...data, items: data.items.map(item => ({ ...item, current: 0 })) };
     case 'advances': return { ...data, items: data.items.map(item => ({ ...item, done: false, note: '' })) };
-    case 'table': return { ...data, rows: data.rows.map(row => row.map(() => '')) };
+    case 'table': return { ...data, rows: data.rows.map(row => row.map((value, index) => data.keepFirstColumn && index === 0 ? value : '')) };
     case 'richtext': return { ...data, content: '' };
     case 'image':
     case 'drawing': return { ...data, dataUrl: '' };

@@ -5,6 +5,7 @@ import { PageFrameStyle, SheetDocument, SheetPage, SheetZone } from '../../types
 import { DiceRollResult } from '../../utils/dice';
 import { getDocumentCanvasGeometry } from '../../utils/paper';
 import { PageFrameOverlay } from './PageFrameOverlay';
+import { attributeValues } from "../../utils/derivedValue";
 import { SnapGuides, ZoneContainer } from './ZoneContainer';
 
 interface SheetCanvasProps {
@@ -67,6 +68,7 @@ export const SheetCanvas: React.FC<SheetCanvasProps> = ({
     printScaleOverride ?? (isPrintMode ? geom.physicalRatio : geom.physicalRatio * zoom);
   const contentScale = doc.contentScale ?? 1;
   const artworkId = useId().replace(/[^a-z0-9-]/gi, '');
+  const attributes = attributeValues(doc);
   const artwork = page.artwork ?? [];
   const artworkLayer = (layer: 'background' | 'foreground') => {
     const markup = pageArtworkSvg(artwork, layer, geom.logicalW, geom.logicalH, artworkId);
@@ -143,6 +145,7 @@ export const SheetCanvas: React.FC<SheetCanvasProps> = ({
 
           return (
             <ZoneContainer
+              attributes={attributes}
               key={zone.id}
               zone={zone}
               otherZones={page.zones.filter((z) => z.id !== zone.id)}

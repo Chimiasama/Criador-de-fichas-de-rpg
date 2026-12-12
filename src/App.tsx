@@ -157,6 +157,7 @@ export default function App({ collection }: { collection: Collection }) {
   const [appTheme, setAppTheme] = useState<AppThemeId>(() => loadAppTheme());
   const [appThemeMenuOpen, setAppThemeMenuOpen] = useState<boolean>(false);
   const [galleryOpen, setGalleryOpen] = useState(collection.sheets.length === 0);
+  const [printPreview, setPrintPreview] = useState(false);
   const [artworkOpen, setArtworkOpen] = useState(false);
   const snapshot = useMemo(() => ({ sheets, userTemplates, activeId: activeSheetId }), [sheets, userTemplates, activeSheetId]);
   const [saveResult, setSaveResult] = useState<{ snapshot: Collection; status: 'saved' | 'error' }>();
@@ -510,7 +511,7 @@ export default function App({ collection }: { collection: Collection }) {
       // Build attribute mod deltas for D&D 3.5 / 5e / Tormenta20
       const modDeltas: Record<string, number> = {};
       if (
-        (doc.systemId === 'dnd35' || doc.systemId === 'dnd5e' || doc.systemId === 'tormenta20') &&
+        (doc.systemId === 'dnd35' || doc.systemId === 'dnd5e' || doc.systemId === 'dnd2024' || doc.systemId === 'tormenta20') &&
         patch.widgets &&
         prevZone
       ) {
@@ -1090,9 +1091,24 @@ export default function App({ collection }: { collection: Collection }) {
   const handleCreateFromPreset = (
     preset: SystemPresetInfo,
     layoutVariant: LayoutVariantId = 'classic_official',
-    themeOverride: PaperThemeId | 'preset_default' = 'preset_default'
+    themeOverride: PaperThemeId | 'preset_default' = 'preset_default',
+    keepExample = true,
+    paperSize?: SheetDocument['paperSize']
   ) => {
     let newDoc = preset.createDocument();
+    if (paperSize) {
+      const from = getDocumentCanvasGeometry(newDoc);
+      newDoc = { ...newDoc, paperSize, paperScaleMode: 'proportional' };
+      const to = getDocumentCanvasGeometry(newDoc);
+      const scaleX = to.logicalW / from.logicalW;
+      const scaleY = to.logicalH / from.logicalH;
+      newDoc.pages = newDoc.pages.map(page => ({
+        ...page,
+        zones: page.zones.map(zone => ({ ...zone, x: zone.x * scaleX, y: zone.y * scaleY, w: zone.w * scaleX, h: zone.h * scaleY })),
+        artwork: page.artwork?.map(art => ({ ...art, x: art.x * scaleX, y: art.y * scaleY, width: art.width * scaleX, height: art.height * scaleY })),
+      }));
+    }
+    if (!keepExample) newDoc = { ...clearCharacterData(newDoc), name: preset.name };
 
     if (themeOverride !== 'preset_default' && themeOverride !== newDoc.paperTheme) {
       const nextTheme = PAPER_THEMES[themeOverride];
@@ -1559,6 +1575,8 @@ export default function App({ collection }: { collection: Collection }) {
             </div>
           </details>
 
+          <button type="button" className="rounded border px-2 py-2 text-xs"
+            onClick={() => setPrintPreview(true)}>Prévia de impressão</button>
           <button
             type="button"
             onClick={printSheet}
@@ -2042,7 +2060,15 @@ export default function App({ collection }: { collection: Collection }) {
       </div>
 
       {/* Print-Only Container with Support for 1:1, 2x Meio A4 in A4, and 4 Cards per A4 */}
-      <div className="hidden print:block print-only-container">
+      <div role={printPreview ? 'dialog' : undefined} aria-label={printPreview ? 'Prévia de impressão' : undefined}
+        className={`print-only-container print:block ${printPreview ? 'print-preview fixed inset-0 z-[100] overflow-auto bg-stone-200' : 'hidden'}`}
+        onKeyDown={event => { if (event.key === 'Escape') setPrintPreview(false); }}>
+        {printPreview && <div className="sticky top-0 left-0 z-50 flex flex-wrap items-center gap-3 bg-white p-3 text-stone-900 no-print">
+          <button type="button" autoFocus className="underline" onClick={() => setPrintPreview(false)}>Voltar à ficha</button>
+          <label><input type="checkbox" checked={inkSaverPrint} onChange={event => setInkSaverPrint(event.target.checked)} /> Modo econômico</label>
+          <label><input type="checkbox" checked={blankPrint} onChange={event => setBlankPrint(event.target.checked)} /> Em branco</label>
+          <button type="button" className="studio-accent-btn rounded px-3 py-2" onClick={printSheet}>Imprimir agora / PDF</button>
+        </div>}
         {printImposition === 'single' &&
           activeDoc.pages.map((page) => (
             <SheetCanvas

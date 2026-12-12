@@ -168,3 +168,40 @@ test('reduz, gira e espelha o retrato na ficha e no SVG', async ({ page }) => {
   await page.getByRole('button', { name: 'SVG', exact: true }).click();
   expect(await readFile(await (await download).path(), 'utf8')).toContain('rotate(35) scale(1 -1)');
 });
+
+test('cria Lobisomem em branco com cinco formas, biblioteca offline e três páginas', async ({ page }) => {
+  await start(page);
+  await page.getByLabel('Buscar modelos').fill('lobisomem');
+  await page.getByLabel('Formato do papel').selectOption('a4');
+  await page.getByLabel('Preenchimento').selectOption('blank');
+  await page.getByRole('button', { name: /Lobisomem · O Apocalipse/ }).click();
+  await expect(page.getByRole('button', { name: 'Matilha e crônica', exact: true })).toBeVisible();
+  await page.getByRole('button', { name: 'Cinco formas', exact: true }).click();
+  await expect(page.locator('main svg image[href^="data:image/svg+xml;base64,"]')).toHaveCount(5);
+  await page.getByRole('button', { name: 'Inserir imagem', exact: true }).click();
+  await page.getByRole('button', { name: 'Biblioteca de arte' }).click();
+  await page.getByLabel('Buscar arte').fill('pegada');
+  await page.getByRole('button', { name: 'Substituir por Pegada de lobo', exact: true }).click();
+  await expect(page.getByRole('status')).toHaveText('Fichas salvas');
+  await page.reload();
+  await page.getByRole('button', { name: 'Cinco formas', exact: true }).click();
+  const download = page.waitForEvent('download');
+  await page.getByRole('button', { name: 'SVG', exact: true }).click();
+  const svg = await readFile(await (await download).path(), 'utf8');
+  expect(svg.match(/<image href="data:image\/svg\+xml;base64,/g)).toHaveLength(5);
+  await page.getByRole('button', { name: 'Prévia de impressão' }).click();
+  const preview = page.getByRole('dialog', { name: 'Prévia de impressão' });
+  await expect(preview.locator('.sheet-page-canvas')).toHaveCount(3);
+  const pdf = await page.pdf({ preferCSSPageSize: true, printBackground: true });
+  expect(pdf.toString('latin1').match(/\/Type\s*\/Page\b/g)).toHaveLength(3);
+});
+
+test('calcula iniciativa a partir do atributo no modo Ficha', async ({ page }) => {
+  await start(page);
+  await page.getByLabel('Buscar modelos').fill('cyberpunk');
+  await page.getByRole('button', { name: /Cyberpunk RED/ }).click();
+  await page.getByRole('button', { name: 'Combate e blindagem', exact: true }).click();
+  await expect(page.locator('main input[value="=REF"]')).toHaveCount(1);
+  await page.getByRole('button', { name: 'Ficha', exact: true }).click();
+  await expect(page.locator('main input[readonly][value="8"]')).toHaveCount(1);
+});

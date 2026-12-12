@@ -81,6 +81,15 @@ export type RPGSystemId =
   | 'swade_ally'
   | 'dnd35'
   | 'dnd5e'
+  | 'dnd2024'
+  | 'w5'
+  | 'pf2e'
+  | 'dw'
+  | 'npc'
+  | 'creature'
+  | 'party'
+  | 'vehicle'
+  | 'crew'
   | 'coc7e'
   | 'fate'
   | 'blades'
@@ -214,7 +223,7 @@ export type WidgetData =
   | { type: 'ammo'; items: AmmoItem[]; maxLoad?: string }
   | { type: 'advances'; items: AdvanceItem[] }
   | { type: 'divider'; label: string; style: 'line' | 'double' | 'ornate' | 'dashed' }
-  | { type: 'table'; columns: string[]; rows: string[][] }
+  | { type: 'table'; columns: string[]; rows: string[][]; keepFirstColumn?: boolean }
   | {
       type: 'richtext';
       content: string;
@@ -275,6 +284,7 @@ export interface PageArtwork extends ImageTransform {
   id: string;
   name: string;
   kind: 'stamp' | 'watermark' | 'pattern';
+  assetId?: string;
   dataUrl: string;
   x: number;
   y: number;

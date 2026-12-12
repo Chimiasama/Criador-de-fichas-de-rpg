@@ -298,7 +298,7 @@ export function create3DeTVictoryDocument(): SheetDocument {
                 data: {
                   type: 'tracker',
                   rows: [
-                    { id: 'pa_t', label: 'Pontos de Ação Gastos', max: 5, current: 3, markerShape: 'diamond' },
+                    { id: 'pa_t', label: 'Pontos de Ação Gastos', max: 3, current: 0, markerShape: 'diamond' },
                   ],
                 },
               },
@@ -500,8 +500,8 @@ export function createTormenta20Document(): SheetDocument {
                   columns: 4,
                   items: [
                     { id: 'pv', label: 'PV', value: '18 / 18', subtitle: 'Arcanista + CON' },
-                    { id: 'pm', label: 'PM', value: '22 / 22', subtitle: '6/nível + CAR' },
-                    { id: 'def', label: 'Defesa', value: '12', subtitle: '10 + 2 DES' },
+                    { id: 'pm', label: 'PM', value: '22 / 22', subtitle: 'Atual / máximo' },
+                    { id: 'def', label: 'Defesa', value: '12', subtitle: 'Armadura e outros bônus' },
                     { id: 'desl', label: 'Deslocamento', value: '9 m', subtitle: 'Padrão' },
                   ],
                 },

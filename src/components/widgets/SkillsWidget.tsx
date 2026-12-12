@@ -185,6 +185,9 @@ export const SkillsWidget: React.FC<SkillsWidgetProps> = ({
                       } focus:outline-none`}
                     />
                     <span className={mutedCls}>%</span>
+                    <span className={mutedCls} title="Metade e quinto">
+                      {isBlankPrint ? '__ / __' : `${Math.floor((item.base ?? 0) / 2)} / ${Math.floor((item.base ?? 0) / 5)}`}
+                    </span>
                   </div>
                 )}
 
