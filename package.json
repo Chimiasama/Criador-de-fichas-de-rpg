@@ -38,5 +38,10 @@
     "tailwindcss": "^4.3.3",
     "tsx": "^4.21.0",
     "typescript": "^7.0.2"
+  },
+  "overrides": {
+    "@capacitor/cli": {
+      "tar": "8.1.7"
+    }
   }
 }

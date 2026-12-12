@@ -1,3 +1,4 @@
+import { escapeXml } from './xml';
 import { saveFile } from './saveFile';
 import { pageArtworkSvg } from './pageArtwork';
 import { PAPER_THEMES } from '../data/presets/themes';
@@ -5,15 +6,6 @@ import { PageFrameStyle, SheetDocument, SheetPage, SheetZone } from '../types/sh
 import { buildCornerOrnamentInnerSvg, buildPageFrameSvgInner } from './ornamentsSvg';
 import { getDocumentCanvasGeometry } from './paper';
 import { buildSvgZoneClipShape, getShapeSafeInsets, imageFrameHeight } from './shapeGeometry';
-
-function escapeXml(str: string): string {
-  return String(str)
-    .replace(/&/g, '&amp;')
-    .replace(/</g, '&lt;')
-    .replace(/>/g, '&gt;')
-    .replace(/"/g, '&quot;')
-    .replace(/'/g, '&apos;');
-}
 
 function renderCornerOrnamentsSvg(zone: SheetZone): string {
   const orn = zone.style.cornerOrnament;
@@ -62,8 +54,8 @@ function renderRpgIconSvg(iconName: string, cx: number, cy: number, size: number
   if (dicePolys[iconName]) {
     const d = dicePolys[iconName];
     return `<g transform="translate(${tx},${ty}) scale(${s})">
-      <polygon points="${d.pts}" fill="none" stroke="${color}" stroke-width="1.8" stroke-linejoin="round" />
-      <text x="12" y="14.5" text-anchor="middle" fill="${color}" font-family="monospace" font-size="7" font-weight="700">${d.label}</text>
+      <polygon points="${d.pts}" fill="none" stroke="${escapeXml(color)}" stroke-width="1.8" stroke-linejoin="round" />
+      <text x="12" y="14.5" text-anchor="middle" fill="${escapeXml(color)}" font-family="monospace" font-size="7" font-weight="700">${d.label}</text>
     </g>`;
   }
 
@@ -71,41 +63,41 @@ function renderRpgIconSvg(iconName: string, cx: number, cy: number, size: number
   switch (iconName) {
     case 'Shield':
     case 'HeraldicShield':
-      inner = `<path d="M4 4h16v6c0 5.5-3.4 9.6-8 11-4.6-1.4-8-5.5-8-11V4z" fill="none" stroke="${color}" stroke-width="1.8" />`;
+      inner = `<path d="M4 4h16v6c0 5.5-3.4 9.6-8 11-4.6-1.4-8-5.5-8-11V4z" fill="none" stroke="${escapeXml(color)}" stroke-width="1.8" />`;
       break;
     case 'Sword':
     case 'CrossedSwords':
-      inner = `<path d="M14.5 17.5L3 6V3h3l11.5 11.5M13 19l6-6M9.5 17.5L21 6V3h-3L6.5 14.5M11 19l-6-6" fill="none" stroke="${color}" stroke-width="1.8" stroke-linecap="round" />`;
+      inner = `<path d="M14.5 17.5L3 6V3h3l11.5 11.5M13 19l6-6M9.5 17.5L21 6V3h-3L6.5 14.5M11 19l-6-6" fill="none" stroke="${escapeXml(color)}" stroke-width="1.8" stroke-linecap="round" />`;
       break;
     case 'Droplet':
-      inner = `<path d="M12 2.5C12 2.5 5.5 10.2 5.5 14.5a6.5 6.5 0 0 0 13 0C18.5 10.2 12 2.5 12 2.5z" fill="none" stroke="${color}" stroke-width="1.8" />`;
+      inner = `<path d="M12 2.5C12 2.5 5.5 10.2 5.5 14.5a6.5 6.5 0 0 0 13 0C18.5 10.2 12 2.5 12 2.5z" fill="none" stroke="${escapeXml(color)}" stroke-width="1.8" />`;
       break;
     case 'Bullet':
-      inner = `<path d="M9 20h6v-3H9v3zM9 17V9c0-2.8 1.5-5.5 3-7 1.5 1.5 3 4.2 3 7v8" fill="none" stroke="${color}" stroke-width="1.8" />`;
+      inner = `<path d="M9 20h6v-3H9v3zM9 17V9c0-2.8 1.5-5.5 3-7 1.5 1.5 3 4.2 3 7v8" fill="none" stroke="${escapeXml(color)}" stroke-width="1.8" />`;
       break;
     case 'Flame':
-      inner = `<path d="M8.5 14.5A2.5 2.5 0 0 0 11 12c0-1.38-.5-2-1-3-1.07-2.14-.22-4.05 2-6 .5 2.5 2 4.9 4 6.5 2 1.6 3 3.5 3 5.5a7 7 0 1 1-14 0c0-1.15.43-2.29 1-3a2.5 2.5 0 0 0 2.5 2.5z" fill="none" stroke="${color}" stroke-width="1.8" />`;
+      inner = `<path d="M8.5 14.5A2.5 2.5 0 0 0 11 12c0-1.38-.5-2-1-3-1.07-2.14-.22-4.05 2-6 .5 2.5 2 4.9 4 6.5 2 1.6 3 3.5 3 5.5a7 7 0 1 1-14 0c0-1.15.43-2.29 1-3a2.5 2.5 0 0 0 2.5 2.5z" fill="none" stroke="${escapeXml(color)}" stroke-width="1.8" />`;
       break;
     case 'Crown':
-      inner = `<path d="M2 18h20v2H2v-2zm0-2L4 6l5 4 3-6 3 6 5-4 2 10H2z" fill="none" stroke="${color}" stroke-width="1.8" stroke-linejoin="round" />`;
+      inner = `<path d="M2 18h20v2H2v-2zm0-2L4 6l5 4 3-6 3 6 5-4 2 10H2z" fill="none" stroke="${escapeXml(color)}" stroke-width="1.8" stroke-linejoin="round" />`;
       break;
     case 'Heart':
-      inner = `<path d="M12 21s-7.5-4.8-9.5-9.5C1 7.8 3.6 4 7.5 4c2.1 0 3.7 1.1 4.5 2.5C12.8 5.1 14.4 4 16.5 4 20.4 4 23 7.8 21.5 11.5 19.5 16.2 12 21 12 21z" fill="none" stroke="${color}" stroke-width="1.8" />`;
+      inner = `<path d="M12 21s-7.5-4.8-9.5-9.5C1 7.8 3.6 4 7.5 4c2.1 0 3.7 1.1 4.5 2.5C12.8 5.1 14.4 4 16.5 4 20.4 4 23 7.8 21.5 11.5 19.5 16.2 12 21 12 21z" fill="none" stroke="${escapeXml(color)}" stroke-width="1.8" />`;
       break;
     case 'Star':
-      inner = `<polygon points="12,2 15,8.6 22,9.3 16.8,14 18.4,21 12,17.3 5.6,21 7.2,14 2,9.3 9,8.6" fill="none" stroke="${color}" stroke-width="1.8" stroke-linejoin="round" />`;
+      inner = `<polygon points="12,2 15,8.6 22,9.3 16.8,14 18.4,21 12,17.3 5.6,21 7.2,14 2,9.3 9,8.6" fill="none" stroke="${escapeXml(color)}" stroke-width="1.8" stroke-linejoin="round" />`;
       break;
     case 'Moon':
-      inner = `<path d="M21 12.8A9 9 0 1 1 11.2 3a7 7 0 0 0 9.8 9.8z" fill="none" stroke="${color}" stroke-width="1.8" />`;
+      inner = `<path d="M21 12.8A9 9 0 1 1 11.2 3a7 7 0 0 0 9.8 9.8z" fill="none" stroke="${escapeXml(color)}" stroke-width="1.8" />`;
       break;
     case 'Sun':
-      inner = `<circle cx="12" cy="12" r="4" fill="none" stroke="${color}" stroke-width="1.8" /><path d="M12 2v3M12 19v3M2 12h3M19 12h3M4.9 4.9l2.1 2.1M17 17l2.1 2.1M19.1 4.9L17 7M7 17l-2.1 2.1" stroke="${color}" stroke-width="1.6" />`;
+      inner = `<circle cx="12" cy="12" r="4" fill="none" stroke="${escapeXml(color)}" stroke-width="1.8" /><path d="M12 2v3M12 19v3M2 12h3M19 12h3M4.9 4.9l2.1 2.1M17 17l2.1 2.1M19.1 4.9L17 7M7 17l-2.1 2.1" stroke="${escapeXml(color)}" stroke-width="1.6" />`;
       break;
     case 'Skull':
-      inner = `<circle cx="12" cy="10" r="7" fill="none" stroke="${color}" stroke-width="1.8" /><rect x="9" y="16" width="6" height="4" fill="none" stroke="${color}" stroke-width="1.6" /><circle cx="9.5" cy="10" r="1.3" fill="${color}" /><circle cx="14.5" cy="10" r="1.3" fill="${color}" />`;
+      inner = `<circle cx="12" cy="10" r="7" fill="none" stroke="${escapeXml(color)}" stroke-width="1.8" /><rect x="9" y="16" width="6" height="4" fill="none" stroke="${escapeXml(color)}" stroke-width="1.6" /><circle cx="9.5" cy="10" r="1.3" fill="${escapeXml(color)}" /><circle cx="14.5" cy="10" r="1.3" fill="${escapeXml(color)}" />`;
       break;
     default:
-      inner = `<circle cx="12" cy="12" r="9" fill="none" stroke="${color}" stroke-width="1.8" /><polygon points="12,5 15,12 12,19 9,12" fill="none" stroke="${color}" stroke-width="1.4" />`;
+      inner = `<circle cx="12" cy="12" r="9" fill="none" stroke="${escapeXml(color)}" stroke-width="1.8" /><polygon points="12,5 15,12 12,19 9,12" fill="none" stroke="${escapeXml(color)}" stroke-width="1.4" />`;
       break;
   }
 
@@ -124,28 +116,28 @@ function renderShapeSvg(zone: SheetZone): string {
     const cy = y + h / 2;
     const rx = w / 2;
     const ry = h / 2;
-    shapeSvg = `<ellipse cx="${cx}" cy="${cy}" rx="${rx}" ry="${ry}" fill="${style.bgColor}" stroke="${escapeXml(stroke)}" stroke-width="${sw}" ${dash} />`;
+    shapeSvg = `<ellipse cx="${cx}" cy="${cy}" rx="${rx}" ry="${ry}" fill="${escapeXml(style.bgColor)}" stroke="${escapeXml(stroke)}" stroke-width="${sw}" ${dash} />`;
     if (shape === 'doubleCircle' && sw > 0) {
       shapeSvg += `<ellipse cx="${cx}" cy="${cy}" rx="${Math.max(4, rx - 6)}" ry="${Math.max(4, ry - 6)}" fill="none" stroke="${escapeXml(stroke)}" stroke-width="1" stroke-opacity="0.65" />`;
     }
   } else if (shape === 'hexagon') {
     const pts = `${x + w * 0.25},${y + 2} ${x + w * 0.75},${y + 2} ${x + w - 2},${y + h * 0.5} ${x + w * 0.75},${y + h - 2} ${x + w * 0.25},${y + h - 2} ${x + 2},${y + h * 0.5}`;
-    shapeSvg = `<polygon points="${pts}" fill="${style.bgColor}" stroke="${escapeXml(stroke)}" stroke-width="${sw}" ${dash} />`;
+    shapeSvg = `<polygon points="${pts}" fill="${escapeXml(style.bgColor)}" stroke="${escapeXml(stroke)}" stroke-width="${sw}" ${dash} />`;
   } else if (shape === 'octagon') {
     const pts = `${x + w * 0.3},${y + 2} ${x + w * 0.7},${y + 2} ${x + w - 2},${y + h * 0.3} ${x + w - 2},${y + h * 0.7} ${x + w * 0.7},${y + h - 2} ${x + w * 0.3},${y + h - 2} ${x + 2},${y + h * 0.7} ${x + 2},${y + h * 0.3}`;
-    shapeSvg = `<polygon points="${pts}" fill="${style.bgColor}" stroke="${escapeXml(stroke)}" stroke-width="${sw}" ${dash} />`;
+    shapeSvg = `<polygon points="${pts}" fill="${escapeXml(style.bgColor)}" stroke="${escapeXml(stroke)}" stroke-width="${sw}" ${dash} />`;
   } else if (shape === 'diamond') {
     const pts = `${x + w * 0.5},${y + 2} ${x + w - 2},${y + h * 0.5} ${x + w * 0.5},${y + h - 2} ${x + 2},${y + h * 0.5}`;
-    shapeSvg = `<polygon points="${pts}" fill="${style.bgColor}" stroke="${escapeXml(stroke)}" stroke-width="${sw}" ${dash} />`;
+    shapeSvg = `<polygon points="${pts}" fill="${escapeXml(style.bgColor)}" stroke="${escapeXml(stroke)}" stroke-width="${sw}" ${dash} />`;
   } else if (shape === 'shield') {
     const d = `M ${x + 4},${y + 4} L ${x + w - 4},${y + 4} L ${x + w - 4},${y + h * 0.48} C ${x + w - 4},${y + h * 0.74} ${x + w * 0.72},${y + h * 0.92} ${x + w * 0.5},${y + h - 2} C ${x + w * 0.28},${y + h * 0.92} ${x + 4},${y + h * 0.74} ${x + 4},${y + h * 0.48} Z`;
-    shapeSvg = `<path d="${d}" fill="${style.bgColor}" stroke="${escapeXml(stroke)}" stroke-width="${sw}" ${dash} />`;
+    shapeSvg = `<path d="${d}" fill="${escapeXml(style.bgColor)}" stroke="${escapeXml(stroke)}" stroke-width="${sw}" ${dash} />`;
   } else if (shape === 'banner') {
     const pts = `${x + 1},${y + 1} ${x + w - 1},${y + 1} ${x + w - 1},${y + h * 0.88} ${x + w * 0.96},${y + h - 1} ${x + w * 0.04},${y + h - 1} ${x + 1},${y + h * 0.88}`;
-    shapeSvg = `<polygon points="${pts}" fill="${style.bgColor}" stroke="${escapeXml(stroke)}" stroke-width="${sw}" ${dash} />`;
+    shapeSvg = `<polygon points="${pts}" fill="${escapeXml(style.bgColor)}" stroke="${escapeXml(stroke)}" stroke-width="${sw}" ${dash} />`;
   } else {
     const rx = shape === 'arched' ? Math.min(w / 2, 60) : 6;
-    shapeSvg = `<rect x="${x}" y="${y}" width="${w}" height="${h}" rx="${rx}" fill="${style.bgColor}" stroke="${escapeXml(stroke)}" stroke-width="${sw}" ${dash} />`;
+    shapeSvg = `<rect x="${x}" y="${y}" width="${w}" height="${h}" rx="${rx}" fill="${escapeXml(style.bgColor)}" stroke="${escapeXml(stroke)}" stroke-width="${sw}" ${dash} />`;
   }
 
   return shapeSvg + renderCornerOrnamentsSvg(zone);
