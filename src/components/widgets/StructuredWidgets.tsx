@@ -114,7 +114,7 @@ export const DerivedWidget: React.FC<DerivedWidgetProps> = ({
         {items.map((item) => (
           <div
             key={item.id}
-            className={`relative group rounded border ${borderCls} ${cardBg} px-1.5 py-1 text-center`}
+            className={`relative group rounded border ${borderCls} ${cardBg} px-1.5 py-0.5 text-center`}
           >
             {isEditMode && (
               <button
@@ -129,20 +129,20 @@ export const DerivedWidget: React.FC<DerivedWidgetProps> = ({
               type="text"
               value={item.label}
               onChange={(e) => updateItem(item.id, { label: e.target.value })}
-              className={`w-full text-center bg-transparent text-[9.5px] font-semibold leading-tight ${mutedCls} focus:outline-none`}
+              className={`block w-full text-center bg-transparent text-[9.5px] font-semibold leading-tight ${mutedCls} focus:outline-none`}
             />
             <input
               type="text"
               value={isBlankPrint ? '' : item.value}
               onChange={(e) => updateItem(item.id, { value: e.target.value })}
-              className="w-full text-center bg-transparent font-mono-tabular text-sm font-bold leading-tight focus:outline-none my-0.5 min-h-[20px]"
+              className="block w-full text-center bg-transparent font-mono-tabular text-sm font-bold leading-tight focus:outline-none my-0.5 min-h-[16px]"
             />
             <input
               type="text"
               value={item.subtitle || ''}
               onChange={(e) => updateItem(item.id, { subtitle: e.target.value })}
               placeholder={isBlankPrint ? '' : 'detalhe'}
-              className={`w-full text-center bg-transparent text-[9px] leading-tight ${mutedCls} focus:outline-none`}
+              className={`block w-full text-center bg-transparent text-[9px] leading-tight ${mutedCls} focus:outline-none`}
             />
           </div>
         ))}

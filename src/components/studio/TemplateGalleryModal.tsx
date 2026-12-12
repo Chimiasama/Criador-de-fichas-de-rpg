@@ -1,7 +1,7 @@
-import React, { useRef, useState } from 'react';
+import React, { useMemo, useRef, useState } from 'react';
 import { BookmarkPlus, Download, FileUp, FolderOpen, Plus, Sparkles, Trash2, X } from 'lucide-react';
 import { SYSTEM_PRESETS } from '../../data/presets';
-import { SYSTEM_LAYOUT_VARIANTS } from '../../data/presets/layoutVariants';
+import { applyLayoutVariantToPage, SYSTEM_LAYOUT_VARIANTS } from '../../data/presets/layoutVariants';
 import { PAPER_THEMES } from '../../data/presets/themes';
 import {
   LayoutVariantId,
@@ -11,6 +11,8 @@ import {
   UserTemplate,
 } from '../../types/sheet';
 import { FullBackupPayload } from '../../utils/storage';
+import { getDocumentCanvasGeometry } from '../../utils/paper';
+import { isFullBackup, isSheet } from '../../utils/importSheet';
 
 interface TemplateGalleryModalProps {
   isOpen: boolean;
@@ -25,7 +27,9 @@ interface TemplateGalleryModalProps {
   ) => void;
   onOpenSavedSheet: (id: string) => void;
   onDeleteSavedSheet: (id: string) => void;
-  onSaveAsUserTemplate: () => void;
+  onSaveAsUserTemplate: (keepValues: boolean) => void;
+  onCreateBlank: () => void;
+  onExportSheet: () => void;
   onCreateFromUserTemplate: (tpl: UserTemplate) => void;
   onDeleteUserTemplate: (id: string) => void;
   onExportFullBackup: () => void;
@@ -43,6 +47,8 @@ export const TemplateGalleryModal: React.FC<TemplateGalleryModalProps> = ({
   onOpenSavedSheet,
   onDeleteSavedSheet,
   onSaveAsUserTemplate,
+  onCreateBlank,
+  onExportSheet,
   onCreateFromUserTemplate,
   onDeleteUserTemplate,
   onExportFullBackup,
@@ -55,35 +61,54 @@ export const TemplateGalleryModal: React.FC<TemplateGalleryModalProps> = ({
     'preset_default'
   );
 
+  const [importError, setImportError] = useState('');
+  const [pendingBackup, setPendingBackup] = useState<FullBackupPayload | null>(null);
+  const [keepValues, setKeepValues] = useState(false);
+
+  const previews = useMemo(() => SYSTEM_PRESETS.map(preset => {
+    const doc = preset.createDocument();
+    const geometry = getDocumentCanvasGeometry(doc);
+    const page = chosenLayout === 'classic_official'
+      ? doc.pages[0]
+      : applyLayoutVariantToPage(doc.pages[0], chosenLayout, geometry.logicalW, geometry.logicalH);
+    return { doc, geometry, page };
+  }), [chosenLayout]);
+
   if (!isOpen) return null;
 
-  const handleImport = (e: React.ChangeEvent<HTMLInputElement>) => {
+  const close = () => {
+    setPendingBackup(null);
+    setImportError('');
+    onClose();
+  };
+
+  const handleImport = async (e: React.ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0];
     if (!file) return;
-    const reader = new FileReader();
-    reader.onload = () => {
-      try {
-        const parsed = JSON.parse(String(reader.result));
-        if (parsed && parsed.forjaBackupVersion && Array.isArray(parsed.sheets)) {
-          onImportFullBackup(parsed as FullBackupPayload);
-          onClose();
-        } else if (parsed && Array.isArray(parsed.pages)) {
-          onImportJson(parsed as SheetDocument);
-          onClose();
-        }
-      } catch {
-        // invalid json ignored
+    e.target.value = '';
+    setImportError('');
+    setPendingBackup(null);
+    try {
+      const parsed: unknown = JSON.parse(await file.text());
+      if (isFullBackup(parsed)) {
+        setPendingBackup(parsed);
+      } else if (isSheet(parsed)) {
+        onImportJson(parsed);
+        close();
+      } else {
+        setImportError('O arquivo não contém uma ficha ou um backup válido da Forja.');
       }
-    };
-    reader.readAsText(file);
+    } catch {
+      setImportError('Não foi possível ler o arquivo JSON.');
+    }
   };
 
   return (
     <div className="fixed inset-0 z-50 bg-black/60 backdrop-blur-[2px] flex items-center justify-center p-3 sm:p-4 no-print">
-      <div className="studio-panel border rounded-xl shadow-2xl w-full max-w-5xl max-h-[90vh] flex flex-col overflow-hidden">
+      <div role="dialog" aria-modal="true" aria-labelledby="gallery-title" className="studio-panel border rounded-xl shadow-2xl w-full max-w-5xl max-h-[90vh] flex flex-col overflow-hidden">
         <div className="px-5 py-4 border-b studio-border flex flex-wrap items-center justify-between gap-3 studio-header">
           <div>
-            <h2 className="text-lg font-bold">Modelos Nativos, Disposições & Fichas</h2>
+            <h2 id="gallery-title" className="text-lg font-bold">Nova ficha e biblioteca</h2>
             <p className="text-xs studio-muted mt-0.5">
               Escolha o estilo visual e uma das 5 disposições de ficha ao criar para qualquer sistema offline.
             </p>
@@ -98,7 +123,7 @@ export const TemplateGalleryModal: React.FC<TemplateGalleryModalProps> = ({
             />
             <button
               type="button"
-              onClick={onSaveAsUserTemplate}
+              onClick={() => onSaveAsUserTemplate(keepValues)}
               className="flex items-center gap-1.5 px-3 py-1.5 rounded-lg border studio-surface text-xs font-semibold studio-accent-text hover:opacity-90"
             >
               <BookmarkPlus className="w-3.5 h-3.5" />
@@ -122,7 +147,7 @@ export const TemplateGalleryModal: React.FC<TemplateGalleryModalProps> = ({
             </button>
             <button
               type="button"
-              onClick={onClose}
+              onClick={close}
               className="p-1.5 rounded-lg studio-surface border hover:opacity-80"
               aria-label="Fechar"
             >
@@ -132,6 +157,32 @@ export const TemplateGalleryModal: React.FC<TemplateGalleryModalProps> = ({
         </div>
 
         <div className="flex-1 overflow-y-auto p-4 sm:p-6 space-y-7">
+          {importError && <p role="alert" className="rounded border border-red-500 p-3">{importError}</p>}
+          {pendingBackup && (
+            <section aria-label="Restaurar backup" className="space-y-2 rounded border border-amber-500 p-3">
+              <p>Restaurar {pendingBackup.sheets.length} ficha(s) substituirá todas as fichas e moldes atuais.</p>
+              <button type="button" className="studio-accent-btn rounded px-3 py-1" onClick={() => {
+                onImportFullBackup(pendingBackup);
+                close();
+              }}>Substituir coleção</button>
+              <button type="button" className="ml-3 underline" onClick={() => setPendingBackup(null)}>Cancelar</button>
+            </section>
+          )}
+          <nav aria-label="Começar uma ficha" className="flex flex-wrap gap-2">
+            <button type="button" className="studio-accent-btn rounded px-3 py-2" onClick={() => {
+              onCreateBlank();
+              close();
+            }}>Começar em branco</button>
+            <button type="button" className="studio-surface rounded border px-3 py-2" onClick={() =>
+              document.getElementById('gallery-systems')?.scrollIntoView({ block: 'start' })}>Escolher sistema</button>
+            <button type="button" className="studio-surface rounded border px-3 py-2" onClick={() =>
+              document.getElementById('gallery-layouts')?.scrollIntoView({ block: 'start' })}>Escolher layout</button>
+            <button type="button" className="studio-surface rounded border px-3 py-2" onClick={onExportSheet}>Exportar ficha JSON</button>
+          </nav>
+          <label className="flex gap-2 text-sm">
+            <input type="checkbox" checked={keepValues} onChange={event => setKeepValues(event.target.checked)} />
+            Manter os dados do personagem ao salvar como molde
+          </label>
           {/* User Personal Reusable Templates */}
           {userTemplates.length > 0 && (
             <section>
@@ -148,7 +199,7 @@ export const TemplateGalleryModal: React.FC<TemplateGalleryModalProps> = ({
                       type="button"
                       onClick={() => {
                         onCreateFromUserTemplate(tpl);
-                        onClose();
+                        close();
                       }}
                       className="min-w-0 flex-1 text-left"
                     >
@@ -194,7 +245,7 @@ export const TemplateGalleryModal: React.FC<TemplateGalleryModalProps> = ({
                         type="button"
                         onClick={() => {
                           onOpenSavedSheet(s.id);
-                          onClose();
+                          close();
                         }}
                         className="min-w-0 flex-1 text-left"
                       >
@@ -226,7 +277,7 @@ export const TemplateGalleryModal: React.FC<TemplateGalleryModalProps> = ({
           )}
 
           {/* Native System Presets with 5 Layout Variants + 12 Paper Themes selector */}
-          <section className="space-y-4">
+          <section className="space-y-4" id="gallery-systems">
             <div className="flex flex-wrap items-end justify-between gap-3">
               <div>
                 <h3 className="text-xs font-bold uppercase tracking-wider studio-muted">
@@ -238,7 +289,7 @@ export const TemplateGalleryModal: React.FC<TemplateGalleryModalProps> = ({
               </div>
             </div>
 
-            <div className="p-3.5 rounded-xl border studio-surface grid grid-cols-1 md:grid-cols-2 gap-3.5">
+            <div id="gallery-layouts" className="p-3.5 rounded-xl border studio-surface grid grid-cols-1 md:grid-cols-2 gap-3.5">
               <div>
                 <label className="text-[11px] font-bold block mb-1.5">
                   Disposição Inicial dos Blocos (5 Modelos por Sistema)
@@ -269,6 +320,11 @@ export const TemplateGalleryModal: React.FC<TemplateGalleryModalProps> = ({
                     );
                   })}
                 </div>
+                <button type="button" className="studio-accent-btn rounded px-3 py-1.5 mt-2 text-xs" onClick={() => {
+                  const preset = SYSTEM_PRESETS.find(item => item.id === 'custom')!;
+                  onSelectPreset(preset, chosenLayout, chosenPaperTheme);
+                  close();
+                }}>Criar ficha com este layout</button>
               </div>
 
               <div className="flex flex-col justify-between gap-2">
@@ -332,37 +388,52 @@ export const TemplateGalleryModal: React.FC<TemplateGalleryModalProps> = ({
             </div>
 
             <div className="grid grid-cols-1 md:grid-cols-2 gap-3.5">
-              {SYSTEM_PRESETS.map((preset) => (
-                <button
-                  key={preset.id}
-                  type="button"
-                  onClick={() => {
-                    onSelectPreset(preset, chosenLayout, chosenPaperTheme);
-                    onClose();
-                  }}
-                  className="group p-4 rounded-xl studio-surface border hover:ring-2 hover:ring-[var(--app-accent)] text-left transition-all flex flex-col justify-between gap-3"
-                >
-                  <div>
-                    <div className="flex items-center justify-between gap-2">
-                      <span className="text-sm font-bold group-hover:underline">
-                        {preset.name}
-                      </span>
-                      <Plus className="w-4 h-4 studio-muted shrink-0" />
+              {SYSTEM_PRESETS.map((preset, index) => {
+                const { geometry, doc, page } = previews[index];
+                const paper = PAPER_THEMES[chosenPaperTheme === 'preset_default' ? doc.paperTheme : chosenPaperTheme];
+                return (
+                  <button
+                    key={preset.id}
+                    type="button"
+                    onClick={() => {
+                      onSelectPreset(preset, chosenLayout, chosenPaperTheme);
+                      close();
+                    }}
+                    className="group p-4 rounded-xl studio-surface border hover:ring-2 hover:ring-[var(--app-accent)] text-left transition-all flex flex-col justify-between gap-3"
+                  >
+                    <div className="flex items-start gap-3">
+                      <svg aria-hidden="true" className="w-14 h-20 shrink-0 rounded border studio-border"
+                        viewBox={`0 0 ${geometry.logicalW} ${geometry.logicalH}`}>
+                        <rect width={geometry.logicalW} height={geometry.logicalH} fill={paper.pageBg} />
+                        {page.zones.map(zone => (
+                          <rect key={zone.id} x={zone.x} y={zone.y} width={zone.w} height={zone.h}
+                            rx={8} fill={paper.defaultZoneBg} stroke={paper.defaultZoneBorder} strokeWidth={6} />
+                        ))}
+                      </svg>
+                      <div className="min-w-0">
+                      <div className="flex items-center justify-between gap-2">
+                        <span className="text-sm font-bold group-hover:underline">
+                          {preset.name}
+                        </span>
+                        <Plus className="w-4 h-4 studio-muted shrink-0" />
+                      </div>
+                      <p className="text-xs studio-muted mt-1.5 leading-relaxed">
+                        {preset.description}
+                      </p>
+                      <span className="text-[10px] studio-muted">{doc.paperSize?.toUpperCase() ?? 'A4'} · {doc.pages.length} pág.</span>
+                      </div>
                     </div>
-                    <p className="text-xs studio-muted mt-1.5 leading-relaxed">
-                      {preset.description}
-                    </p>
-                  </div>
-                  <div className="flex flex-wrap items-center gap-x-2 gap-y-1 text-[11px] studio-muted pt-2 border-t studio-border">
-                    {preset.highlights.map((h, i) => (
-                      <React.Fragment key={h}>
-                        {i > 0 && <span aria-hidden="true">·</span>}
-                        <span>{h}</span>
-                      </React.Fragment>
-                    ))}
-                  </div>
-                </button>
-              ))}
+                    <div className="flex flex-wrap items-center gap-x-2 gap-y-1 text-[11px] studio-muted pt-2 border-t studio-border">
+                      {preset.highlights.map((h, i) => (
+                        <React.Fragment key={h}>
+                          {i > 0 && <span aria-hidden="true">·</span>}
+                          <span>{h}</span>
+                        </React.Fragment>
+                      ))}
+                    </div>
+                  </button>
+                );
+              })}
             </div>
           </section>
         </div>

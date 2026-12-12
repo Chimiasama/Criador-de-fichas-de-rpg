@@ -1,3 +1,4 @@
+import { saveFile } from './saveFile';
 import { AppThemeId, SheetDocument, UserTemplate } from '../types/sheet';
 
 const STORAGE_KEY_SHEETS = 'forja_fichas_rpg_sheets_v3';
@@ -49,14 +50,6 @@ export function loadSavedSheets(): SheetDocument[] {
   }
 }
 
-export function saveAllSheets(sheets: SheetDocument[]): void {
-  try {
-    localStorage.setItem(STORAGE_KEY_SHEETS, JSON.stringify(sheets));
-  } catch (err) {
-    console.error('Erro ao salvar fichas localmente:', err);
-  }
-}
-
 export function loadUserTemplates(): UserTemplate[] {
   try {
     const raw = localStorage.getItem(STORAGE_KEY_USER_TEMPLATES);
@@ -68,14 +61,6 @@ export function loadUserTemplates(): UserTemplate[] {
   }
 }
 
-export function saveUserTemplates(templates: UserTemplate[]): void {
-  try {
-    localStorage.setItem(STORAGE_KEY_USER_TEMPLATES, JSON.stringify(templates));
-  } catch (err) {
-    console.error('Erro ao salvar modelos pessoais:', err);
-  }
-}
-
 export function loadActiveSheetId(): string | null {
   try {
     return localStorage.getItem(STORAGE_KEY_ACTIVE);
@@ -84,25 +69,10 @@ export function loadActiveSheetId(): string | null {
   }
 }
 
-export function saveActiveSheetId(id: string): void {
-  try {
-    localStorage.setItem(STORAGE_KEY_ACTIVE, id);
-  } catch {
-    // ignore
-  }
-}
-
 export function exportSheetAsJson(doc: SheetDocument): void {
   const blob = new Blob([JSON.stringify(doc, null, 2)], { type: 'application/json' });
-  const url = URL.createObjectURL(blob);
-  const link = document.createElement('a');
   const safeName = (doc.name || 'ficha-rpg').toLowerCase().replace(/[^a-z0-9-_]+/gi, '-');
-  link.href = url;
-  link.download = `${safeName}.json`;
-  document.body.appendChild(link);
-  link.click();
-  document.body.removeChild(link);
-  URL.revokeObjectURL(url);
+  saveFile(blob, `${safeName}.json`);
 }
 
 export interface FullBackupPayload {
@@ -123,17 +93,64 @@ export function exportFullBackupJson(
     userTemplates,
   };
   const blob = new Blob([JSON.stringify(payload, null, 2)], { type: 'application/json' });
-  const url = URL.createObjectURL(blob);
-  const link = document.createElement('a');
   const dateTag = new Date().toISOString().slice(0, 10);
-  link.href = url;
-  link.download = `forja-fichas-backup-${dateTag}.json`;
-  document.body.appendChild(link);
-  link.click();
-  document.body.removeChild(link);
-  URL.revokeObjectURL(url);
+  saveFile(blob, `forja-fichas-backup-${dateTag}.json`);
 }
 
 export function uid(prefix = 'id'): string {
   return `${prefix}-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 7)}`;
+}
+
+export interface Collection {
+  sheets: SheetDocument[];
+  userTemplates: UserTemplate[];
+  activeId: string | null;
+}
+
+function openCollection(): Promise<IDBDatabase> {
+  return new Promise((resolve, reject) => {
+    const request = indexedDB.open('forja-de-fichas', 1);
+    request.onupgradeneeded = () => request.result.createObjectStore('collections');
+    request.onsuccess = () => resolve(request.result);
+    request.onerror = () => reject(request.error);
+    request.onblocked = () => reject(new Error('Armazenamento bloqueado por outra aba.'));
+  });
+}
+
+export async function loadCollection(): Promise<Collection> {
+  const database = await openCollection();
+  try {
+    const saved = await new Promise<Collection | undefined>((resolve, reject) => {
+      const request = database.transaction('collections').objectStore('collections').get('current');
+      request.onsuccess = () => resolve(request.result);
+      request.onerror = () => reject(request.error);
+    });
+    return saved ?? {
+      sheets: loadSavedSheets(),
+      userTemplates: loadUserTemplates(),
+      activeId: loadActiveSheetId(),
+    };
+  } finally {
+    database.close();
+  }
+}
+
+let pendingWrite = Promise.resolve();
+
+export function saveCollection(collection: Collection): Promise<void> {
+  const write = pendingWrite.then(async () => {
+    const database = await openCollection();
+    try {
+      await new Promise<void>((resolve, reject) => {
+        const transaction = database.transaction('collections', 'readwrite');
+        transaction.oncomplete = () => resolve();
+        transaction.onabort = () => reject(transaction.error);
+        transaction.objectStore('collections').put(collection, 'current');
+      });
+    } finally {
+      database.close();
+    }
+  });
+  pendingWrite = write.catch(() => {});
+  return write;
 }

@@ -1,8 +1,10 @@
+import { saveFile } from './saveFile';
+import { pageArtworkSvg } from './pageArtwork';
 import { PAPER_THEMES } from '../data/presets/themes';
 import { PageFrameStyle, SheetDocument, SheetPage, SheetZone } from '../types/sheet';
 import { buildCornerOrnamentInnerSvg, buildPageFrameSvgInner } from './ornamentsSvg';
 import { getDocumentCanvasGeometry } from './paper';
-import { buildSvgZoneClipShape, getShapeSafeInsets } from './shapeGeometry';
+import { buildSvgZoneClipShape, getShapeSafeInsets, imageFrameHeight } from './shapeGeometry';
 
 function escapeXml(str: string): string {
   return String(str)
@@ -122,28 +124,28 @@ function renderShapeSvg(zone: SheetZone): string {
     const cy = y + h / 2;
     const rx = w / 2;
     const ry = h / 2;
-    shapeSvg = `<ellipse cx="${cx}" cy="${cy}" rx="${rx}" ry="${ry}" fill="${style.bgColor}" stroke="${stroke}" stroke-width="${sw}" ${dash} />`;
+    shapeSvg = `<ellipse cx="${cx}" cy="${cy}" rx="${rx}" ry="${ry}" fill="${style.bgColor}" stroke="${escapeXml(stroke)}" stroke-width="${sw}" ${dash} />`;
     if (shape === 'doubleCircle' && sw > 0) {
-      shapeSvg += `<ellipse cx="${cx}" cy="${cy}" rx="${Math.max(4, rx - 6)}" ry="${Math.max(4, ry - 6)}" fill="none" stroke="${stroke}" stroke-width="1" stroke-opacity="0.65" />`;
+      shapeSvg += `<ellipse cx="${cx}" cy="${cy}" rx="${Math.max(4, rx - 6)}" ry="${Math.max(4, ry - 6)}" fill="none" stroke="${escapeXml(stroke)}" stroke-width="1" stroke-opacity="0.65" />`;
     }
   } else if (shape === 'hexagon') {
     const pts = `${x + w * 0.25},${y + 2} ${x + w * 0.75},${y + 2} ${x + w - 2},${y + h * 0.5} ${x + w * 0.75},${y + h - 2} ${x + w * 0.25},${y + h - 2} ${x + 2},${y + h * 0.5}`;
-    shapeSvg = `<polygon points="${pts}" fill="${style.bgColor}" stroke="${stroke}" stroke-width="${sw}" ${dash} />`;
+    shapeSvg = `<polygon points="${pts}" fill="${style.bgColor}" stroke="${escapeXml(stroke)}" stroke-width="${sw}" ${dash} />`;
   } else if (shape === 'octagon') {
     const pts = `${x + w * 0.3},${y + 2} ${x + w * 0.7},${y + 2} ${x + w - 2},${y + h * 0.3} ${x + w - 2},${y + h * 0.7} ${x + w * 0.7},${y + h - 2} ${x + w * 0.3},${y + h - 2} ${x + 2},${y + h * 0.7} ${x + 2},${y + h * 0.3}`;
-    shapeSvg = `<polygon points="${pts}" fill="${style.bgColor}" stroke="${stroke}" stroke-width="${sw}" ${dash} />`;
+    shapeSvg = `<polygon points="${pts}" fill="${style.bgColor}" stroke="${escapeXml(stroke)}" stroke-width="${sw}" ${dash} />`;
   } else if (shape === 'diamond') {
     const pts = `${x + w * 0.5},${y + 2} ${x + w - 2},${y + h * 0.5} ${x + w * 0.5},${y + h - 2} ${x + 2},${y + h * 0.5}`;
-    shapeSvg = `<polygon points="${pts}" fill="${style.bgColor}" stroke="${stroke}" stroke-width="${sw}" ${dash} />`;
+    shapeSvg = `<polygon points="${pts}" fill="${style.bgColor}" stroke="${escapeXml(stroke)}" stroke-width="${sw}" ${dash} />`;
   } else if (shape === 'shield') {
     const d = `M ${x + 4},${y + 4} L ${x + w - 4},${y + 4} L ${x + w - 4},${y + h * 0.48} C ${x + w - 4},${y + h * 0.74} ${x + w * 0.72},${y + h * 0.92} ${x + w * 0.5},${y + h - 2} C ${x + w * 0.28},${y + h * 0.92} ${x + 4},${y + h * 0.74} ${x + 4},${y + h * 0.48} Z`;
-    shapeSvg = `<path d="${d}" fill="${style.bgColor}" stroke="${stroke}" stroke-width="${sw}" ${dash} />`;
+    shapeSvg = `<path d="${d}" fill="${style.bgColor}" stroke="${escapeXml(stroke)}" stroke-width="${sw}" ${dash} />`;
   } else if (shape === 'banner') {
     const pts = `${x + 1},${y + 1} ${x + w - 1},${y + 1} ${x + w - 1},${y + h * 0.88} ${x + w * 0.96},${y + h - 1} ${x + w * 0.04},${y + h - 1} ${x + 1},${y + h * 0.88}`;
-    shapeSvg = `<polygon points="${pts}" fill="${style.bgColor}" stroke="${stroke}" stroke-width="${sw}" ${dash} />`;
+    shapeSvg = `<polygon points="${pts}" fill="${style.bgColor}" stroke="${escapeXml(stroke)}" stroke-width="${sw}" ${dash} />`;
   } else {
     const rx = shape === 'arched' ? Math.min(w / 2, 60) : 6;
-    shapeSvg = `<rect x="${x}" y="${y}" width="${w}" height="${h}" rx="${rx}" fill="${style.bgColor}" stroke="${stroke}" stroke-width="${sw}" ${dash} />`;
+    shapeSvg = `<rect x="${x}" y="${y}" width="${w}" height="${h}" rx="${rx}" fill="${style.bgColor}" stroke="${escapeXml(stroke)}" stroke-width="${sw}" ${dash} />`;
   }
 
   return shapeSvg + renderCornerOrnamentsSvg(zone);
@@ -162,9 +164,9 @@ function renderZoneContentSvg(zone: SheetZone, fontFamily: string, blank: boolea
   if (zone.style.showHeader) {
     const titleX = centerTitle ? zone.x + zone.w / 2 : xStart;
     const anchor = centerTitle ? 'middle' : 'start';
-    lines += `<text x="${titleX}" y="${curY}" text-anchor="${anchor}" fill="${zone.style.textColor}" font-family="${fontFamily}" font-size="11.5" font-weight="700">${escapeXml(zone.title.toUpperCase())}</text>`;
+    lines += `<text x="${titleX}" y="${curY}" text-anchor="${anchor}" fill="${escapeXml(zone.style.textColor)}" font-family="${fontFamily}" font-size="11.5" font-weight="700">${escapeXml(zone.title.toUpperCase())}</text>`;
     curY += 6;
-    lines += `<line x1="${xStart}" y1="${curY}" x2="${xStart + maxW}" y2="${curY}" stroke="${zone.style.borderColor}" stroke-opacity="0.45" stroke-width="1" />`;
+    lines += `<line x1="${xStart}" y1="${curY}" x2="${xStart + maxW}" y2="${curY}" stroke="${escapeXml(zone.style.borderColor)}" stroke-opacity="0.45" stroke-width="1" />`;
     curY += 14;
   }
 
@@ -173,7 +175,7 @@ function renderZoneContentSvg(zone: SheetZone, fontFamily: string, blank: boolea
     if (d.type === 'header') {
       for (const f of d.fields) {
         const val = blank ? '________________' : f.value || '—';
-        lines += `<text x="${xStart}" y="${curY}" fill="${zone.style.textColor}" font-family="sans-serif" font-size="10"><tspan opacity="0.65">${escapeXml(f.label)}: </tspan><tspan font-weight="700">${escapeXml(val)}</tspan></text>`;
+        lines += `<text x="${xStart}" y="${curY}" fill="${escapeXml(zone.style.textColor)}" font-family="sans-serif" font-size="10"><tspan opacity="0.65">${escapeXml(f.label)}: </tspan><tspan font-weight="700">${escapeXml(val)}</tspan></text>`;
         curY += 15;
       }
     } else if (d.type === 'attributes') {
@@ -194,8 +196,8 @@ function renderZoneContentSvg(zone: SheetZone, fontFamily: string, blank: boolea
               : d.mode === 'percent'
                 ? `${it.value}% (${Math.floor(it.value / 2)}/${Math.floor(it.value / 5)})`
                 : `${it.value}`;
-        lines += `<text x="${ax}" y="${ay}" fill="${zone.style.textColor}" font-family="sans-serif" font-size="${isHoriz ? '10' : '11'}" font-weight="600">${escapeXml(it.abbr)} · ${escapeXml(it.name)}</text>`;
-        lines += `<text x="${ax + colW - (cols > 1 ? 8 : 0)}" y="${ay}" text-anchor="end" fill="${zone.style.textColor}" font-family="monospace" font-size="${isHoriz ? '10' : '11'}" font-weight="700">${escapeXml(rightVal)}</text>`;
+        lines += `<text x="${ax}" y="${ay}" fill="${escapeXml(zone.style.textColor)}" font-family="sans-serif" font-size="${isHoriz ? '10' : '11'}" font-weight="600">${escapeXml(it.abbr)} · ${escapeXml(it.name)}</text>`;
+        lines += `<text x="${ax + colW - (cols > 1 ? 8 : 0)}" y="${ay}" text-anchor="end" fill="${escapeXml(zone.style.textColor)}" font-family="monospace" font-size="${isHoriz ? '10' : '11'}" font-weight="700">${escapeXml(rightVal)}</text>`;
       });
       curY += Math.ceil(d.items.length / cols) * 19 + 4;
     } else if (d.type === 'skills') {
@@ -215,8 +217,8 @@ function renderZoneContentSvg(zone: SheetZone, fontFamily: string, blank: boolea
               : d.mode === 'percent'
                 ? `${sk.base || 0}%`
                 : `+${sk.ranks || 0}`;
-        lines += `<text x="${sx}" y="${sy}" fill="${zone.style.textColor}" font-family="sans-serif" font-size="10">${escapeXml(sk.name)}</text>`;
-        lines += `<text x="${sx + colW - 6}" y="${sy}" text-anchor="end" fill="${zone.style.textColor}" font-family="monospace" font-size="10" font-weight="700">${escapeXml(val)}</text>`;
+        lines += `<text x="${sx}" y="${sy}" fill="${escapeXml(zone.style.textColor)}" font-family="sans-serif" font-size="10">${escapeXml(sk.name)}</text>`;
+        lines += `<text x="${sx + colW - 6}" y="${sy}" text-anchor="end" fill="${escapeXml(zone.style.textColor)}" font-family="monospace" font-size="10" font-weight="700">${escapeXml(val)}</text>`;
       });
       curY += Math.ceil(d.items.length / cols) * 14 + 6;
     } else if (d.type === 'derived') {
@@ -227,44 +229,44 @@ function renderZoneContentSvg(zone: SheetZone, fontFamily: string, blank: boolea
         const row = Math.floor(idx / cols);
         const cx = xStart + col * cellW + cellW / 2;
         const cy = curY + row * 34;
-        lines += `<text x="${cx}" y="${cy}" text-anchor="middle" fill="${zone.style.textColor}" opacity="0.7" font-family="sans-serif" font-size="9">${escapeXml(it.label)}</text>`;
-        lines += `<text x="${cx}" y="${cy + 14}" text-anchor="middle" fill="${zone.style.textColor}" font-family="monospace" font-size="12" font-weight="700">${escapeXml(blank ? '____' : it.value)}</text>`;
+        lines += `<text x="${cx}" y="${cy}" text-anchor="middle" fill="${escapeXml(zone.style.textColor)}" opacity="0.7" font-family="sans-serif" font-size="9">${escapeXml(it.label)}</text>`;
+        lines += `<text x="${cx}" y="${cy + 14}" text-anchor="middle" fill="${escapeXml(zone.style.textColor)}" font-family="monospace" font-size="12" font-weight="700">${escapeXml(blank ? '____' : it.value)}</text>`;
       });
       curY += Math.ceil(d.items.length / cols) * 34 + 6;
     } else if (d.type === 'tracker') {
       for (const r of d.rows) {
-        lines += `<text x="${xStart}" y="${curY}" fill="${zone.style.textColor}" font-family="sans-serif" font-size="10" font-weight="600">${escapeXml(r.label)} (${blank ? '__' : r.current}/${r.max})</text>`;
+        lines += `<text x="${xStart}" y="${curY}" fill="${escapeXml(zone.style.textColor)}" font-family="sans-serif" font-size="10" font-weight="600">${escapeXml(r.label)} (${blank ? '__' : r.current}/${r.max})</text>`;
         curY += 6;
         for (let i = 0; i < r.max; i++) {
           const bx = xStart + i * 16;
           const active = !blank && i < r.current;
-          lines += `<rect x="${bx}" y="${curY}" width="12" height="12" rx="${r.markerShape === 'circle' ? 6 : 2}" fill="${active ? '#B43E2B' : 'none'}" stroke="${zone.style.borderColor}" stroke-width="1" />`;
+          lines += `<rect x="${bx}" y="${curY}" width="12" height="12" rx="${r.markerShape === 'circle' ? 6 : 2}" fill="${active ? '#B43E2B' : 'none'}" stroke="${escapeXml(zone.style.borderColor)}" stroke-width="1" />`;
         }
         curY += 24;
       }
     } else if (d.type === 'ammo') {
       for (const it of d.items) {
-        lines += `<text x="${xStart}" y="${curY}" fill="${zone.style.textColor}" font-family="sans-serif" font-size="10" font-weight="600">${escapeXml(it.name)}</text>`;
+        lines += `<text x="${xStart}" y="${curY}" fill="${escapeXml(zone.style.textColor)}" font-family="sans-serif" font-size="10" font-weight="600">${escapeXml(it.name)}</text>`;
         curY += 5;
         for (let i = 0; i < Math.min(it.max, 24); i++) {
           const bx = xStart + i * 14;
           const active = !blank && i < it.current;
-          lines += `<rect x="${bx}" y="${curY}" width="10" height="10" rx="1.5" fill="${active ? '#B43E2B' : 'none'}" stroke="${zone.style.borderColor}" stroke-width="1" />`;
+          lines += `<rect x="${bx}" y="${curY}" width="10" height="10" rx="1.5" fill="${active ? '#B43E2B' : 'none'}" stroke="${escapeXml(zone.style.borderColor)}" stroke-width="1" />`;
         }
         curY += 20;
       }
     } else if (d.type === 'advances') {
       d.items.forEach((adv, idx) => {
         const active = !blank && adv.done;
-        lines += `<rect x="${xStart}" y="${curY - 9}" width="10" height="10" rx="1.5" fill="${active ? '#B43E2B' : 'none'}" stroke="${zone.style.borderColor}" stroke-width="1" />`;
-        lines += `<text x="${xStart + 15}" y="${curY}" fill="${zone.style.textColor}" font-family="sans-serif" font-size="9.5"><tspan opacity="0.65">${idx + 1}. ${escapeXml(adv.rank)}: </tspan><tspan font-weight="600">${escapeXml(blank ? '____________' : adv.note || '—')}</tspan></text>`;
+        lines += `<rect x="${xStart}" y="${curY - 9}" width="10" height="10" rx="1.5" fill="${active ? '#B43E2B' : 'none'}" stroke="${escapeXml(zone.style.borderColor)}" stroke-width="1" />`;
+        lines += `<text x="${xStart + 15}" y="${curY}" fill="${escapeXml(zone.style.textColor)}" font-family="sans-serif" font-size="9.5"><tspan opacity="0.65">${idx + 1}. ${escapeXml(adv.rank)}: </tspan><tspan font-weight="600">${escapeXml(blank ? '____________' : adv.note || '—')}</tspan></text>`;
         curY += 15;
       });
     } else if (d.type === 'clock') {
       const cx = zone.x + zone.w / 2;
       const cy = curY + 34;
       const r = 34;
-      lines += `<circle cx="${cx}" cy="${cy}" r="${r}" fill="none" stroke="${zone.style.textColor}" stroke-width="1.5" />`;
+      lines += `<circle cx="${cx}" cy="${cy}" r="${r}" fill="none" stroke="${escapeXml(zone.style.textColor)}" stroke-width="1.5" />`;
       for (let i = 0; i < d.segments; i++) {
         const a1 = (i * 2 * Math.PI) / d.segments - Math.PI / 2;
         const a2 = ((i + 1) * 2 * Math.PI) / d.segments - Math.PI / 2;
@@ -273,27 +275,27 @@ function renderZoneContentSvg(zone: SheetZone, fontFamily: string, blank: boolea
         const x2 = cx + r * Math.cos(a2);
         const y2 = cy + r * Math.sin(a2);
         const fill = !blank && i < d.filled ? d.color : 'none';
-        lines += `<path d="M ${cx} ${cy} L ${x1} ${y1} A ${r} ${r} 0 0 1 ${x2} ${y2} Z" fill="${fill}" stroke="${zone.style.textColor}" stroke-width="1" />`;
+        lines += `<path d="M ${cx} ${cy} L ${x1} ${y1} A ${r} ${r} 0 0 1 ${x2} ${y2} Z" fill="${escapeXml(fill)}" stroke="${escapeXml(zone.style.textColor)}" stroke-width="1" />`;
       }
       curY += 84;
-      lines += `<text x="${cx}" y="${curY}" text-anchor="middle" fill="${zone.style.textColor}" font-family="sans-serif" font-size="10">${escapeXml(d.caption)}</text>`;
+      lines += `<text x="${cx}" y="${curY}" text-anchor="middle" fill="${escapeXml(zone.style.textColor)}" font-family="sans-serif" font-size="10">${escapeXml(d.caption)}</text>`;
       curY += 14;
     } else if (d.type === 'traits') {
       for (const it of d.items) {
-        lines += `<text x="${xStart}" y="${curY}" fill="${zone.style.textColor}" font-family="sans-serif" font-size="10.5" font-weight="700">${escapeXml(blank ? '________________________' : it.title)}</text>`;
+        lines += `<text x="${xStart}" y="${curY}" fill="${escapeXml(zone.style.textColor)}" font-family="sans-serif" font-size="10.5" font-weight="700">${escapeXml(blank ? '________________________' : it.title)}</text>`;
         curY += 13;
         if (!blank && it.description) {
-          lines += `<text x="${xStart}" y="${curY}" fill="${zone.style.textColor}" opacity="0.75" font-family="sans-serif" font-size="9.5">${escapeXml(it.description.slice(0, 72))}</text>`;
+          lines += `<text x="${xStart}" y="${curY}" fill="${escapeXml(zone.style.textColor)}" opacity="0.75" font-family="sans-serif" font-size="9.5">${escapeXml(it.description.slice(0, 72))}</text>`;
           curY += 13;
         }
       }
     } else if (d.type === 'powers') {
       for (const pw of d.items) {
         const title = blank ? '____________________' : `${pw.name} (${pw.cost})`;
-        lines += `<text x="${xStart}" y="${curY}" fill="${zone.style.textColor}" font-family="sans-serif" font-size="10" font-weight="700">${escapeXml(title)}</text>`;
+        lines += `<text x="${xStart}" y="${curY}" fill="${escapeXml(zone.style.textColor)}" font-family="sans-serif" font-size="10" font-weight="700">${escapeXml(title)}</text>`;
         curY += 13;
         if (!blank && pw.summary) {
-          lines += `<text x="${xStart}" y="${curY}" fill="${zone.style.textColor}" opacity="0.75" font-family="sans-serif" font-size="9">${escapeXml(pw.summary.slice(0, 72))}</text>`;
+          lines += `<text x="${xStart}" y="${curY}" fill="${escapeXml(zone.style.textColor)}" opacity="0.75" font-family="sans-serif" font-size="9">${escapeXml(pw.summary.slice(0, 72))}</text>`;
           curY += 13;
         }
       }
@@ -301,49 +303,74 @@ function renderZoneContentSvg(zone: SheetZone, fontFamily: string, blank: boolea
       const cols = d.columns.length || 1;
       const cw = maxW / cols;
       d.columns.forEach((c, ci) => {
-        lines += `<text x="${xStart + ci * cw}" y="${curY}" fill="${zone.style.textColor}" font-family="sans-serif" font-size="9.5" font-weight="700">${escapeXml(c)}</text>`;
+        lines += `<text x="${xStart + ci * cw}" y="${curY}" fill="${escapeXml(zone.style.textColor)}" font-family="sans-serif" font-size="9.5" font-weight="700">${escapeXml(c)}</text>`;
       });
       curY += 13;
       for (const row of d.rows) {
         d.columns.forEach((_, ci) => {
           const val = blank ? '___' : row[ci] || '';
-          lines += `<text x="${xStart + ci * cw}" y="${curY}" fill="${zone.style.textColor}" font-family="monospace" font-size="9.5">${escapeXml(val.slice(0, 18))}</text>`;
+          lines += `<text x="${xStart + ci * cw}" y="${curY}" fill="${escapeXml(zone.style.textColor)}" font-family="monospace" font-size="9.5">${escapeXml(val.slice(0, 18))}</text>`;
         });
         curY += 14;
       }
     } else if (d.type === 'divider') {
-      lines += `<line x1="${xStart}" y1="${curY}" x2="${xStart + maxW}" y2="${curY}" stroke="${zone.style.borderColor}" stroke-width="1" />`;
+      lines += `<line x1="${xStart}" y1="${curY}" x2="${xStart + maxW}" y2="${curY}" stroke="${escapeXml(zone.style.borderColor)}" stroke-width="1" />`;
       curY += 14;
     } else if (d.type === 'richtext') {
       const availRows = Math.max(4, Math.floor((zone.y + zone.h - curY - insets.bottom) / 18));
       if (d.lineStyle === 'dotted') {
         for (let r = 0; r < availRows; r++) {
           for (let dx = 4; dx < maxW - 4; dx += 14) {
-            lines += `<circle cx="${xStart + dx}" cy="${curY + r * 18 - 4}" r="0.9" fill="${zone.style.borderColor}" fill-opacity="0.35" />`;
+            lines += `<circle cx="${xStart + dx}" cy="${curY + r * 18 - 4}" r="0.9" fill="${escapeXml(zone.style.borderColor)}" fill-opacity="0.35" />`;
           }
         }
       } else if (blank || d.lineStyle === 'lined') {
         for (let r = 0; r < availRows; r++) {
-          lines += `<line x1="${xStart}" y1="${curY + r * 18}" x2="${xStart + maxW}" y2="${curY + r * 18}" stroke="${zone.style.borderColor}" stroke-opacity="0.3" stroke-width="1" />`;
+          lines += `<line x1="${xStart}" y1="${curY + r * 18}" x2="${xStart + maxW}" y2="${curY + r * 18}" stroke="${escapeXml(zone.style.borderColor)}" stroke-opacity="0.3" stroke-width="1" />`;
         }
       }
       if (!blank && d.content) {
         const textLines = d.content.split('\n').slice(0, availRows);
         let textY = curY;
         for (const tl of textLines) {
-          lines += `<text x="${xStart}" y="${textY}" fill="${zone.style.textColor}" font-family="sans-serif" font-size="10">${escapeXml(tl.slice(0, 74))}</text>`;
+          lines += `<text x="${xStart}" y="${textY}" fill="${escapeXml(zone.style.textColor)}" font-family="sans-serif" font-size="10">${escapeXml(tl.slice(0, 74))}</text>`;
           textY += 18;
         }
       }
       curY += availRows * 18;
     } else if ((d.type === 'image' || d.type === 'drawing') && !blank && d.dataUrl) {
-      const imgH = Math.max(40, zone.h - insets.top - insets.bottom - 24);
-      lines += `<image href="${escapeXml(d.dataUrl)}" x="${xStart}" y="${curY - 10}" width="${maxW}" height="${imgH}" preserveAspectRatio="xMidYMid meet" />`;
+      const top = curY - 10;
+      const height = d.type === 'image' ? imageFrameHeight(zone) : d.height;
+      const href = escapeXml(d.dataUrl);
+      if (d.type === 'image') {
+        const focusX = (d.posX ?? 50) / 100;
+        const focusY = (d.posY ?? 50) / 100;
+        const zoom = d.zoom ?? 1;
+        const width = maxW * zoom;
+        const imageHeight = height * zoom;
+        let imageMarkup: string;
+        if (d.imageWidth && d.imageHeight) {
+          const ratio = d.fit === 'cover'
+            ? Math.max(width / d.imageWidth, imageHeight / d.imageHeight)
+            : Math.min(width / d.imageWidth, imageHeight / d.imageHeight);
+          const scaledWidth = d.imageWidth * ratio;
+          const scaledHeight = d.imageHeight * ratio;
+          imageMarkup = `<image href="${href}" x="${(maxW - scaledWidth) * focusX}" y="${(height - scaledHeight) * focusY}" width="${scaledWidth}" height="${scaledHeight}" />`;
+        } else {
+          const alignX = focusX < 1 / 3 ? 'Min' : focusX > 2 / 3 ? 'Max' : 'Mid';
+          const alignY = focusY < 1 / 3 ? 'Min' : focusY > 2 / 3 ? 'Max' : 'Mid';
+          imageMarkup = `<image href="${href}" x="${(maxW - width) * focusX}" y="${(height - imageHeight) * focusY}" width="${width}" height="${imageHeight}" preserveAspectRatio="x${alignX}Y${alignY} ${d.fit === 'cover' ? 'slice' : 'meet'}" />`;
+        }
+        lines += `<svg x="${xStart}" y="${top}" width="${maxW}" height="${height}" overflow="hidden">${imageMarkup}</svg>`;
+      } else {
+        lines += `<image href="${href}" x="${xStart}" y="${top}" width="${maxW}" height="${height}" preserveAspectRatio="xMidYMid meet" />`;
+      }
+      curY += height;
     } else if (d.type === 'icon') {
       const cx = zone.x + zone.w / 2;
       const cy = zone.y + zone.h / 2 - 6;
       lines += renderRpgIconSvg(d.iconName, cx, cy, Math.min(d.size || 48, 72), d.color || zone.style.textColor);
-      lines += `<text x="${cx}" y="${cy + Math.min(d.size || 48, 72) / 2 + 16}" text-anchor="middle" fill="${zone.style.textColor}" font-family="sans-serif" font-size="11" font-weight="700">${escapeXml(d.label)}</text>`;
+      lines += `<text x="${cx}" y="${cy + Math.min(d.size || 48, 72) / 2 + 16}" text-anchor="middle" fill="${escapeXml(zone.style.textColor)}" font-family="sans-serif" font-size="11" font-weight="700">${escapeXml(d.label)}</text>`;
     }
   }
 
@@ -399,7 +426,9 @@ export function buildPageSvgString(
 <svg xmlns="http://www.w3.org/2000/svg" width="${geom.physicalW}" height="${geom.physicalH}" viewBox="0 0 ${geom.logicalW} ${geom.logicalH}">
   <rect x="0" y="0" width="${geom.logicalW}" height="${geom.logicalH}" fill="${theme.pageBg}" />
   ${frameSvg}
+  ${pageArtworkSvg(page.artwork ?? [], 'background', geom.logicalW, geom.logicalH, 'background')}
   ${body}
+  ${pageArtworkSvg(page.artwork ?? [], 'foreground', geom.logicalW, geom.logicalH, 'foreground')}
 </svg>`;
 }
 
@@ -412,15 +441,8 @@ export function exportPageAsSvg(
 ): void {
   const svg = buildPageSvgString(doc, page, blank, inkSaver);
   const blob = new Blob([svg], { type: 'image/svg+xml;charset=utf-8' });
-  const url = URL.createObjectURL(blob);
-  const link = document.createElement('a');
   const safeName = (doc.name || 'ficha').toLowerCase().replace(/[^a-z0-9-_]+/gi, '-');
-  link.href = url;
-  link.download = `${safeName}${suffix}-${blank ? 'em-branco' : 'pagina'}.svg`;
-  document.body.appendChild(link);
-  link.click();
-  document.body.removeChild(link);
-  URL.revokeObjectURL(url);
+  saveFile(blob, `${safeName}${suffix}-${blank ? 'em-branco' : 'pagina'}.svg`);
 }
 
 export function exportPageAsPng(
@@ -443,16 +465,17 @@ export function exportPageAsPng(
     const ctx = canvas.getContext('2d');
     if (ctx) {
       ctx.drawImage(img, 0, 0, canvas.width, canvas.height);
-      const pngUrl = canvas.toDataURL('image/png');
-      const link = document.createElement('a');
       const safeName = (doc.name || 'ficha').toLowerCase().replace(/[^a-z0-9-_]+/gi, '-');
-      link.href = pngUrl;
-      link.download = `${safeName}${suffix}-${blank ? 'em-branco' : 'pagina'}.png`;
-      document.body.appendChild(link);
-      link.click();
-      document.body.removeChild(link);
+      canvas.toBlob(blob => {
+        if (blob) saveFile(blob, `${safeName}${suffix}-${blank ? 'em-branco' : 'pagina'}.png`);
+        else window.alert('Não foi possível gerar a imagem PNG.');
+      });
     }
     URL.revokeObjectURL(url);
+  };
+  img.onerror = () => {
+    URL.revokeObjectURL(url);
+    window.alert('Não foi possível gerar a imagem PNG.');
   };
   img.src = url;
 }

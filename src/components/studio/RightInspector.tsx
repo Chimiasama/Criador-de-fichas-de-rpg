@@ -1,3 +1,4 @@
+import { RPG_ICON_MAP } from '../widgets/MediaWidgets';
 import React from 'react';
 import {
   AlignCenterHorizontal,
@@ -1051,6 +1052,16 @@ export const RightInspector: React.FC<RightInspectorProps> = ({
 
           {selectedWidget.data.type === 'icon' && (
             <div className="grid grid-cols-2 gap-2">
+              <label className="col-span-2 text-[10.5px] studio-muted">
+                Símbolo
+                <select value={selectedWidget.data.iconName}
+                  className="block w-full rounded border studio-input py-1 px-2"
+                  onChange={event => onUpdateWidget(selectedZone.id, selectedWidget.id, {
+                    data: { ...selectedWidget.data, iconName: event.target.value } as typeof selectedWidget.data,
+                  })}>
+                  {Object.keys(RPG_ICON_MAP).map(name => <option key={name}>{name}</option>)}
+                </select>
+              </label>
               <div>
                 <label className="text-[10.5px] studio-muted block mb-1">Cor Ícone</label>
                 <input

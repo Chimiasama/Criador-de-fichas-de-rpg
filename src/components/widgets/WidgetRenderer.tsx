@@ -22,6 +22,7 @@ interface WidgetRendererProps {
   widget: SheetWidget;
   index: number;
   totalCount: number;
+  imageFrameHeight?: number;
   isEditMode: boolean;
   isSelected: boolean;
   isDarkPaper: boolean;
@@ -39,6 +40,7 @@ export const WidgetRenderer: React.FC<WidgetRendererProps> = ({
   widget,
   index,
   totalCount,
+  imageFrameHeight = 120,
   isEditMode,
   isSelected,
   isDarkPaper,
@@ -268,6 +270,7 @@ export const WidgetRenderer: React.FC<WidgetRendererProps> = ({
 
       {data.type === 'image' && (
         <ImageWidget
+          frameHeight={imageFrameHeight}
           dataUrl={data.dataUrl}
           fit={data.fit}
           caption={data.caption}
@@ -297,7 +300,6 @@ export const WidgetRenderer: React.FC<WidgetRendererProps> = ({
           color={data.color}
           size={data.size}
           label={data.label}
-          isEditMode={isEditMode}
           onChange={(patch) => onUpdateData({ ...data, ...patch })}
         />
       )}

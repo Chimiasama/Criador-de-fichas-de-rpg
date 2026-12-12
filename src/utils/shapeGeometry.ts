@@ -185,3 +185,9 @@ export function buildSvgZoneClipShape(zone: SheetZone): string {
   const rx = shape === 'arched' ? Math.min(w / 2, 60) : 6;
   return `<rect x="${x}" y="${y}" width="${w}" height="${h}" rx="${rx}" />`;
 }
+
+export function imageFrameHeight(zone: SheetZone, scale = 1): number {
+  const insets = getShapeSafeInsets(zone);
+  const available = (zone.h - insets.top - insets.bottom) / scale - (zone.style.showHeader ? 26 : 0);
+  return Math.max(20, zone.widgets.length > 1 ? Math.min(available, 120) : available);
+}

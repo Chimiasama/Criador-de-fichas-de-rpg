@@ -1,3 +1,4 @@
+import { readImage } from '../../utils/images';
 import React, { useEffect, useRef, useState } from 'react';
 import {
   Anchor,
@@ -116,6 +117,7 @@ export const RPG_ICON_MAP: Record<string, IconCompType> = {
 
 interface ImageWidgetProps {
   dataUrl: string;
+  frameHeight: number;
   fit: 'cover' | 'contain';
   caption: string;
   zoom?: number;
@@ -131,11 +133,14 @@ interface ImageWidgetProps {
     zoom?: number;
     posX?: number;
     posY?: number;
+    imageWidth?: number;
+    imageHeight?: number;
   }) => void;
 }
 
 export const ImageWidget: React.FC<ImageWidgetProps> = ({
   dataUrl,
+  frameHeight,
   fit,
   caption,
   zoom = 1,
@@ -171,16 +176,18 @@ export const ImageWidget: React.FC<ImageWidgetProps> = ({
     };
   }, []);
 
-  const handleFile = (e: React.ChangeEvent<HTMLInputElement>) => {
+  const [imageError, setImageError] = useState('');
+
+  const handleFile = async (e: React.ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0];
     if (!file) return;
-    const reader = new FileReader();
-    reader.onload = () => {
-      if (typeof reader.result === 'string') {
-        onChange({ dataUrl: reader.result });
-      }
-    };
-    reader.readAsDataURL(file);
+    e.target.value = '';
+    setImageError('');
+    try {
+      onChange(await readImage(file));
+    } catch (error) {
+      setImageError(error instanceof Error ? error.message : 'Não foi possível abrir a imagem.');
+    }
   };
 
   const handlePanStart = (e: React.PointerEvent<HTMLDivElement>) => {
@@ -244,14 +251,14 @@ export const ImageWidget: React.FC<ImageWidgetProps> = ({
   };
 
   if (isBlankPrint) {
-    return <div className="w-full h-full min-h-[90px]" />;
+    return <div className="w-full" style={{ height: frameHeight }} />;
   }
 
   const activeX = livePos ? livePos.x : posX;
   const activeY = livePos ? livePos.y : posY;
 
   return (
-    <div className="w-full h-full flex flex-col items-center justify-center gap-1.5 min-h-[100px]">
+    <div className="w-full flex flex-col items-center justify-center gap-1 overflow-hidden" style={{ height: frameHeight }}>
       <input
         ref={inputRef}
         type="file"
@@ -260,13 +267,14 @@ export const ImageWidget: React.FC<ImageWidgetProps> = ({
         className="hidden"
       />
 
+      {imageError && <p role="alert" className="text-xs text-red-700">{imageError}</p>}
       {dataUrl ? (
         <div
           onPointerDown={handlePanStart}
           onPointerMove={handlePanMove}
           onPointerUp={handlePanEnd}
           onPointerCancel={handlePanEnd}
-          className={`relative group w-full h-full flex-1 flex items-center justify-center overflow-hidden rounded ${
+          className={`relative group w-full min-h-0 flex-1 flex items-center justify-center overflow-hidden rounded ${
             reframeMode ? 'touch-none select-none cursor-move ring-2 ring-[#B43E2B]' : ''
           }`}
         >
@@ -336,7 +344,7 @@ export const ImageWidget: React.FC<ImageWidgetProps> = ({
         <button
           type="button"
           onClick={() => inputRef.current?.click()}
-          className={`w-full flex-1 min-h-[92px] flex flex-col items-center justify-center gap-1.5 rounded border border-dashed transition-colors no-print ${
+          className={`w-full flex-1 min-h-0 flex flex-col items-center justify-center gap-1.5 rounded border border-dashed transition-colors no-print ${
             isDarkPaper
               ? 'border-white/25 text-stone-300 hover:bg-white/5'
               : 'border-stone-400 text-stone-600 hover:bg-black/[0.03]'
@@ -525,7 +533,6 @@ interface IconWidgetProps {
   color: string;
   size: number;
   label: string;
-  isEditMode: boolean;
   onChange: (patch: { iconName?: string; color?: string; size?: number; label?: string }) => void;
 }
 
@@ -534,7 +541,6 @@ export const IconWidget: React.FC<IconWidgetProps> = ({
   color,
   size,
   label,
-  isEditMode,
   onChange,
 }) => {
   const IconComp = RPG_ICON_MAP[iconName] || Compass;
@@ -551,26 +557,6 @@ export const IconWidget: React.FC<IconWidgetProps> = ({
         placeholder="Legenda do símbolo"
         className="w-full text-center bg-transparent text-xs font-semibold focus:outline-none"
       />
-      {isEditMode && (
-        <div className="flex flex-wrap items-center justify-center gap-1 pt-1 no-print max-w-[200px]">
-          {Object.keys(RPG_ICON_MAP).map((name) => {
-            const C = RPG_ICON_MAP[name];
-            return (
-              <button
-                key={name}
-                type="button"
-                onClick={() => onChange({ iconName: name })}
-                className={`p-1 rounded border ${
-                  iconName === name ? 'border-[#B43E2B] bg-[#B43E2B]/10' : 'border-transparent hover:border-stone-300'
-                }`}
-                title={name}
-              >
-                <C className="w-3.5 h-3.5" />
-              </button>
-            );
-          })}
-        </div>
-      )}
     </div>
   );
 };

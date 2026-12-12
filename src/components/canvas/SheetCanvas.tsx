@@ -1,4 +1,5 @@
-import React, { useState } from 'react';
+import { pageArtworkSvg } from '../../utils/pageArtwork';
+import React, { useId, useState } from 'react';
 import { isDarkPaperTheme, PAPER_THEMES } from '../../data/presets/themes';
 import { PageFrameStyle, SheetDocument, SheetPage, SheetZone } from '../../types/sheet';
 import { DiceRollResult } from '../../utils/dice';
@@ -65,6 +66,16 @@ export const SheetCanvas: React.FC<SheetCanvasProps> = ({
   const effectiveScale =
     printScaleOverride ?? (isPrintMode ? geom.physicalRatio : geom.physicalRatio * zoom);
   const contentScale = doc.contentScale ?? 1;
+  const artworkId = useId().replace(/[^a-z0-9-]/gi, '');
+  const artwork = page.artwork ?? [];
+  const artworkLayer = (layer: 'background' | 'foreground') => {
+    const markup = pageArtworkSvg(artwork, layer, geom.logicalW, geom.logicalH, artworkId);
+    return markup && (
+      <svg aria-hidden="true" className="absolute inset-0 pointer-events-none"
+        style={{ zIndex: layer === 'foreground' ? 49 : 0 }}
+        width={geom.logicalW} height={geom.logicalH} dangerouslySetInnerHTML={{ __html: markup }} />
+    );
+  };
 
   return (
     <div
@@ -106,6 +117,7 @@ export const SheetCanvas: React.FC<SheetCanvasProps> = ({
           accentColor={inkSaverActive ? '#7F1D1D' : theme.accent}
         />
 
+        {artworkLayer('background')}
         {page.zones.map((rawZone) => {
           const zone: SheetZone =
             inkSaverActive && rawTheme.isDark
@@ -168,6 +180,7 @@ export const SheetCanvas: React.FC<SheetCanvasProps> = ({
             />
           );
         })}
+        {artworkLayer('foreground')}
 
         {/* Magnetic Smart Alignment Guides (Edit Mode only) */}
         {isEditMode &&

@@ -1,3 +1,6 @@
+import { printSheet } from './utils/saveFile';
+import { PageArtworkPanel } from './components/studio/PageArtworkPanel';
+import { clearCharacterData } from './utils/clearSheet';
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
   ChevronLeft,
@@ -62,17 +65,13 @@ import { getDocumentCanvasGeometry, PAPER_SPECS } from './utils/paper';
 import {
   exportFullBackupJson,
   exportSheetAsJson,
+  Collection,
+  saveCollection,
   FullBackupPayload,
-  loadActiveSheetId,
   loadAppTheme,
   loadInkSaverPrint,
-  loadSavedSheets,
-  loadUserTemplates,
-  saveActiveSheetId,
-  saveAllSheets,
   saveAppTheme,
   saveInkSaverPrint,
-  saveUserTemplates,
   uid,
 } from './utils/storage';
 
@@ -113,11 +112,10 @@ function sanitizeDoc(doc: SheetDocument): SheetDocument {
   return sanitizeDocumentLayout(doc, geom.logicalW, geom.logicalH);
 }
 
-function getInitialState(): { sheets: SheetDocument[]; activeId: string; userTemplates: UserTemplate[] } {
-  const saved = loadSavedSheets().map(sanitizeDoc);
-  const userTemplates = loadUserTemplates();
+function getInitialState(collection: Collection): { sheets: SheetDocument[]; activeId: string; userTemplates: UserTemplate[] } {
+  const { sheets: saved, userTemplates } = collection;
   if (saved.length > 0) {
-    const activeSaved = loadActiveSheetId();
+    const activeSaved = collection.activeId;
     const match = saved.find((s) => s.id === activeSaved);
     return { sheets: saved, activeId: match ? match.id : saved[0].id, userTemplates };
   }
@@ -137,8 +135,8 @@ function cloneZoneFresh(src: SheetZone, offsetX = 20, offsetY = 20, maxW = 794, 
   return copy;
 }
 
-export default function App() {
-  const initial = useMemo(() => getInitialState(), []);
+export default function App({ collection }: { collection: Collection }) {
+  const initial = useMemo(() => getInitialState(collection), [collection]);
   const [sheets, setSheets] = useState<SheetDocument[]>(initial.sheets);
   const [userTemplates, setUserTemplates] = useState<UserTemplate[]>(initial.userTemplates);
   const [activeSheetId, setActiveSheetId] = useState<string>(initial.activeId);
@@ -158,7 +156,9 @@ export default function App() {
   const [inkSaverPrint, setInkSaverPrint] = useState<boolean>(() => loadInkSaverPrint());
   const [appTheme, setAppTheme] = useState<AppThemeId>(() => loadAppTheme());
   const [appThemeMenuOpen, setAppThemeMenuOpen] = useState<boolean>(false);
-  const [galleryOpen, setGalleryOpen] = useState<boolean>(false);
+  const [galleryOpen, setGalleryOpen] = useState(collection.sheets.length === 0);
+  const [artworkOpen, setArtworkOpen] = useState(false);
+  const [saveStatus, setSaveStatus] = useState<'saving' | 'saved' | 'error'>('saving');
   const [quickAddZoneId, setQuickAddZoneId] = useState<string | null>(null);
   const [lastRoll, setLastRoll] = useState<DiceRollResult | null>(null);
   const [mobileLeftOpen, setMobileLeftOpen] = useState<boolean>(false);
@@ -256,35 +256,15 @@ export default function App() {
     return { swadePenalty: wounds + fatigue, benniesAvailable: bennies };
   }, [activeDoc]);
 
-  // Debounced localStorage persistence so live edits/sliders never drop frames
   useEffect(() => {
-    const timer = window.setTimeout(() => {
-      saveAllSheets(sheets);
-    }, 350);
-    return () => window.clearTimeout(timer);
-  }, [sheets]);
-
-  useEffect(() => {
-    const flushNow = () => saveAllSheets(sheetsRef.current);
-    const onVisibility = () => {
-      if (document.visibilityState === 'hidden') flushNow();
-    };
-    window.addEventListener('beforeunload', flushNow);
-    document.addEventListener('visibilitychange', onVisibility);
-    return () => {
-      flushNow();
-      window.removeEventListener('beforeunload', flushNow);
-      document.removeEventListener('visibilitychange', onVisibility);
-    };
-  }, []);
-
-  useEffect(() => {
-    saveUserTemplates(userTemplates);
-  }, [userTemplates]);
-
-  useEffect(() => {
-    saveActiveSheetId(activeSheetId);
-  }, [activeSheetId]);
+    let current = true;
+    setSaveStatus('saving');
+    saveCollection({ sheets, userTemplates, activeId: activeSheetId }).then(
+      () => { if (current) setSaveStatus('saved'); },
+      () => { if (current) setSaveStatus('error'); }
+    );
+    return () => { current = false; };
+  }, [sheets, userTemplates, activeSheetId]);
 
   useEffect(() => {
     saveAppTheme(appTheme);
@@ -1151,6 +1131,7 @@ export default function App() {
     }
 
     const finalDoc = sanitizeDoc(newDoc);
+    setMode('edit');
     setSheets((prev) => [finalDoc, ...prev]);
     setActiveSheetId(finalDoc.id);
     setActivePageIndex(0);
@@ -1174,8 +1155,20 @@ export default function App() {
     }
   };
 
-  const handleSaveAsUserTemplate = () => {
-    const clone: SheetDocument = JSON.parse(JSON.stringify(activeDoc));
+  const handleCreateBlank = () => {
+    const doc = SYSTEM_PRESETS.find(preset => preset.id === 'custom')!.createDocument();
+    const blank = { ...doc, name: 'Ficha sem título', pages: [{ id: uid('page'), name: 'Página 1', zones: [] }] };
+    setSheets(prev => [blank, ...prev]);
+    setActiveSheetId(blank.id);
+    setActivePageIndex(0);
+    setSelectedZoneIds([]);
+    setSelectedWidgetId(null);
+    setMode('edit');
+    setZoom(getFitZoomForDoc(blank));
+  };
+
+  const handleSaveAsUserTemplate = (keepValues: boolean) => {
+    const clone = keepValues ? structuredClone(activeDoc) : clearCharacterData(activeDoc);
     const tpl: UserTemplate = {
       id: uid('utpl'),
       name: `${activeDoc.name} (Modelo)`,
@@ -1207,8 +1200,9 @@ export default function App() {
 
   const handleImportFullBackup = (backup: FullBackupPayload) => {
     if (!Array.isArray(backup.sheets) || backup.sheets.length === 0) return;
-    pushHistorySnapshot();
-    const cleaned = backup.sheets.map(sanitizeDoc);
+    setHistoryPast([]);
+    setHistoryFuture([]);
+    const cleaned = backup.sheets;
     setSheets(cleaned);
     setActiveSheetId(cleaned[0].id);
     setActivePageIndex(0);
@@ -1237,6 +1231,7 @@ export default function App() {
     const clonedPage: SheetPage = {
       id: uid('page'),
       name: `${src.name} (Cópia)`,
+      artwork: src.artwork?.map(item => ({ ...item, id: uid('artwork') })),
       zones: src.zones.map((z) => cloneZoneFresh(z, 0, 0, activeGeom.logicalW, activeGeom.logicalH)),
     };
     updateActiveDoc(
@@ -1380,18 +1375,18 @@ export default function App() {
   return (
     <div
       style={appThemeVars}
-      className="h-screen w-screen flex flex-col overflow-hidden studio-canvas"
+      className="h-dvh w-full flex flex-col overflow-hidden studio-canvas print-shell"
     >
       {/* Dynamic @page physical size for browser Print / PDF export */}
       <style media="print">{`@page { size: ${effectiveCssPageSize}; margin: 0; }`}</style>
 
       {/* Top Bar (3-zone contract) */}
-      <header className="h-14 shrink-0 studio-header border-b px-3 sm:px-5 flex items-center justify-between gap-2 sm:gap-4 no-print relative z-30">
+      <header className="min-h-14 py-2 flex-wrap shrink-0 studio-header border-b px-3 sm:px-5 flex items-center justify-between gap-2 sm:gap-4 no-print relative z-30">
         <span className="text-base sm:text-lg font-bold tracking-tight font-display whitespace-nowrap shrink-0">
           Forja de Fichas
         </span>
 
-        <nav className="hidden md:flex items-center gap-4 text-sm font-medium studio-muted">
+        <nav className="hidden 2xl:flex items-center gap-4 text-sm font-medium studio-muted">
           <button
             type="button"
             onClick={() => handleQuickSystemSwitch('swade')}
@@ -1415,7 +1410,7 @@ export default function App() {
             onClick={() => setGalleryOpen(true)}
             className="hover:opacity-100 transition-colors whitespace-nowrap shrink-0"
           >
-            Modelos & Fichas
+            Nova ficha
           </button>
           <button
             type="button"
@@ -1426,7 +1421,9 @@ export default function App() {
           </button>
         </nav>
 
-        <div className="flex items-center gap-1.5 shrink-0">
+        <div className="flex items-center flex-wrap gap-1.5">
+          <button type="button" className="2xl:hidden px-2 py-1 text-xs font-semibold"
+            onClick={() => setGalleryOpen(true)}>Nova ficha</button>
           {/* 12 App Themes Picker */}
           <div className="relative">
             <button
@@ -1549,9 +1546,21 @@ export default function App() {
             <span>SVG</span>
           </button>
 
+          <details className="lg:hidden relative studio-surface rounded border text-xs">
+            <summary className="cursor-pointer px-2 py-2 font-semibold">Exportar</summary>
+            <div className="absolute right-0 z-40 w-36 studio-panel rounded border p-1 shadow-lg">
+              <button type="button" className="sm:hidden block w-full text-left px-2 py-1"
+                onClick={() => exportPageAsPng(activeDoc, activePage, blankPrint, '', inkSaverPrint)}>Imagem PNG</button>
+              <button type="button" className="block w-full text-left px-2 py-1"
+                onClick={() => exportPageAsSvg(activeDoc, activePage, blankPrint, '', inkSaverPrint)}>Vetor SVG</button>
+              <button type="button" className="block w-full text-left px-2 py-1"
+                onClick={() => exportSheetAsJson(activeDoc)}>Ficha JSON</button>
+            </div>
+          </details>
+
           <button
             type="button"
-            onClick={() => window.print()}
+            onClick={printSheet}
             className="flex items-center gap-1.5 px-3 sm:px-4 py-2 rounded-lg studio-accent-btn hover:opacity-90 text-xs font-semibold transition-opacity whitespace-nowrap shrink-0"
           >
             <Printer className="w-3.5 h-3.5" />
@@ -1559,6 +1568,40 @@ export default function App() {
           </button>
         </div>
       </header>
+
+      <div role="status" className={saveStatus === 'error' ? 'px-3 py-1 text-sm bg-red-100 text-red-950 no-print' : 'sr-only'}>
+        {saveStatus === 'saving' ? 'Salvando fichas…' : saveStatus === 'saved' ? 'Fichas salvas' : 'Não foi possível salvar. Exporte um backup antes de sair.'}
+      </div>
+
+      {mode === 'edit' && (
+        <div className="relative z-30 no-print px-3 py-1 studio-surface">
+          <button type="button" className="text-xs underline" aria-expanded={artworkOpen}
+            onClick={() => setArtworkOpen(open => !open)}>Inserir imagem</button>
+          {artworkOpen && <div className="absolute inset-x-2 top-full z-30">
+            <PageArtworkPanel key={activePage.id} artwork={activePage.artwork ?? []}
+              pageWidth={activeGeom.logicalW} pageHeight={activeGeom.logicalH}
+              onPortrait={image => handleAddWidget('Retrato', {
+                type: 'image', fit: 'cover', caption: 'Retrato', ...image,
+              })}
+              onAdd={item => updateActivePage(page => ({ ...page, artwork: [...(page.artwork ?? []), item] }), true)}
+              onUpdate={(id, patch) => updateActivePage(page => ({
+                ...page, artwork: page.artwork?.map(item => item.id === id ? { ...item, ...patch } : item),
+              }), true)}
+              onRemove={id => updateActivePage(page => ({
+                ...page, artwork: page.artwork?.filter(item => item.id !== id),
+              }), true)}
+              onMove={(id, direction) => updateActivePage(page => {
+                const artwork = [...(page.artwork ?? [])];
+                const index = artwork.findIndex(item => item.id === id);
+                const target = index + direction;
+                if (index < 0 || !artwork[target]) return page;
+                [artwork[index], artwork[target]] = [artwork[target], artwork[index]];
+                return { ...page, artwork };
+              }, true)}
+              onClose={() => setArtworkOpen(false)} />
+          </div>}
+        </div>
+      )}
 
       {/* Secondary Workspace Toolbar — Responsive Wrap, Zero Overlap */}
       <div className="shrink-0 studio-panel border-b px-3 sm:px-4 py-2 flex flex-wrap items-center justify-between gap-2 no-print">
@@ -2308,6 +2351,8 @@ export default function App() {
           });
         }}
         onSaveAsUserTemplate={handleSaveAsUserTemplate}
+        onCreateBlank={handleCreateBlank}
+        onExportSheet={() => exportSheetAsJson(activeDoc)}
         onCreateFromUserTemplate={handleCreateFromUserTemplate}
         onDeleteUserTemplate={handleDeleteUserTemplate}
         onExportFullBackup={() => exportFullBackupJson(sheets, userTemplates)}

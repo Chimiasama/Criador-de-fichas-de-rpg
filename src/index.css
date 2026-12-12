@@ -96,6 +96,14 @@
 
 /* Print optimization: show only the sheet pages cleanly */
 @media print {
+  .print-shell {
+    display: block !important;
+    width: auto !important;
+    height: auto !important;
+    overflow: visible !important;
+    print-color-adjust: exact;
+  }
+
   @page {
     margin: 4mm;
   }

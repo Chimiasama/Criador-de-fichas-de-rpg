@@ -33,9 +33,9 @@ export const TrackerWidget: React.FC<TrackerWidgetProps> = ({
   };
 
   return (
-    <div className="space-y-2">
+    <div className="space-y-1.5">
       {rows.map((row) => (
-        <div key={row.id} className="space-y-1">
+        <div key={row.id} className="space-y-0.5">
           <div className="flex items-center justify-between gap-2">
             <input
               type="text"
@@ -87,7 +87,7 @@ export const TrackerWidget: React.FC<TrackerWidgetProps> = ({
                   key={idx}
                   type="button"
                   onClick={() => updateRow(row.id, { current: idx + 1 === row.current ? idx : idx + 1 })}
-                  className={`min-w-5 h-5 px-1 flex items-center justify-center border text-[9.5px] font-mono-tabular font-semibold transition-colors ${shapeCls} ${
+                  className={`min-w-5 h-4 px-1 flex items-center justify-center border text-[9.5px] font-mono-tabular font-semibold transition-colors ${shapeCls} ${
                     active
                       ? 'bg-[#B43E2B] border-[#B43E2B] text-white'
                       : `${borderCls} hover:border-[#B43E2B]`

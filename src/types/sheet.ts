@@ -224,6 +224,8 @@ export type WidgetData =
       zoom?: number;
       posX?: number;
       posY?: number;
+      imageWidth?: number;
+      imageHeight?: number;
     }
   | { type: 'drawing'; dataUrl: string; height: number }
   | { type: 'icon'; iconName: string; color: string; size: number; label: string };
@@ -263,10 +265,26 @@ export interface SheetZone {
   widgets: SheetWidget[];
 }
 
+export interface PageArtwork {
+  id: string;
+  name: string;
+  kind: 'stamp' | 'watermark' | 'pattern';
+  dataUrl: string;
+  x: number;
+  y: number;
+  width: number;
+  height: number;
+  rotation: number;
+  opacity: number;
+  spacing?: number;
+  locked: boolean;
+}
+
 export interface SheetPage {
   id: string;
   name: string;
   zones: SheetZone[];
+  artwork?: PageArtwork[];
 }
 
 export interface SheetDocument {

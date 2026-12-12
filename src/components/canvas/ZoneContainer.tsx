@@ -1,3 +1,4 @@
+import { imageFrameHeight } from '../../utils/shapeGeometry';
 import React, { useEffect, useRef, useState } from 'react';
 import { AlertTriangle, GripVertical, Lock, Plus, Trash2, Unlock } from 'lucide-react';
 import { SheetFontStyle, SheetWidget, SheetZone, WidgetData } from '../../types/sheet';
@@ -708,6 +709,7 @@ export const ZoneContainer: React.FC<ZoneContainerProps> = ({
                 widget={widget}
                 index={idx}
                 totalCount={zone.widgets.length}
+                imageFrameHeight={imageFrameHeight(zone, safeContentScale)}
                 isEditMode={isEditMode}
                 isSelected={selectedWidgetId === widget.id}
                 isDarkPaper={isDarkPaper}
