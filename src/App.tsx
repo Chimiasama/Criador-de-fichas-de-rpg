@@ -158,7 +158,9 @@ export default function App({ collection }: { collection: Collection }) {
   const [appThemeMenuOpen, setAppThemeMenuOpen] = useState<boolean>(false);
   const [galleryOpen, setGalleryOpen] = useState(collection.sheets.length === 0);
   const [artworkOpen, setArtworkOpen] = useState(false);
-  const [saveStatus, setSaveStatus] = useState<'saving' | 'saved' | 'error'>('saving');
+  const snapshot = useMemo(() => ({ sheets, userTemplates, activeId: activeSheetId }), [sheets, userTemplates, activeSheetId]);
+  const [saveResult, setSaveResult] = useState<{ snapshot: Collection; status: 'saved' | 'error' }>();
+  const saveStatus = saveResult?.snapshot === snapshot ? saveResult.status : 'saving';
   const [quickAddZoneId, setQuickAddZoneId] = useState<string | null>(null);
   const [lastRoll, setLastRoll] = useState<DiceRollResult | null>(null);
   const [mobileLeftOpen, setMobileLeftOpen] = useState<boolean>(false);
@@ -258,13 +260,12 @@ export default function App({ collection }: { collection: Collection }) {
 
   useEffect(() => {
     let current = true;
-    setSaveStatus('saving');
-    saveCollection({ sheets, userTemplates, activeId: activeSheetId }).then(
-      () => { if (current) setSaveStatus('saved'); },
-      () => { if (current) setSaveStatus('error'); }
+    saveCollection(snapshot).then(
+      () => { if (current) setSaveResult({ snapshot, status: 'saved' }); },
+      () => { if (current) setSaveResult({ snapshot, status: 'error' }); }
     );
     return () => { current = false; };
-  }, [sheets, userTemplates, activeSheetId]);
+  }, [snapshot]);
 
   useEffect(() => {
     saveAppTheme(appTheme);

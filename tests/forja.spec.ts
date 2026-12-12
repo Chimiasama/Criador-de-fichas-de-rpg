@@ -25,6 +25,7 @@ test('cria páginas, desfaz, refaz, recarrega e imprime todas em PDF', async ({ 
   await page.getByTitle('Desfazer (Ctrl+Z)').click();
   await expect(page.getByRole('button', { name: 'Página 4', exact: true })).toHaveCount(0);
   await page.getByTitle('Refazer (Ctrl+Y)').click();
+  await expect(page.getByRole('button', { name: 'Página 4', exact: true })).toBeVisible();
   await expect(page.getByRole('status')).toHaveText('Fichas salvas');
   await page.reload();
   await expect(page.getByRole('button', { name: 'Página 4', exact: true })).toBeVisible();
