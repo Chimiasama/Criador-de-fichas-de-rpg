@@ -1,9 +1,11 @@
+import { systemArt } from './systemArt';
 // Original artwork designed for Forja de Fichas.
 const ink = '#372b26';
 const path = (d: string) => `<path fill="${ink}" d="${d}"/>`;
 const head = (x: number, y: number, r: number) => `<circle cx="${x}" cy="${y}" r="${r}" fill="${ink}"/>`;
 
 export const artLibrary = [
+  ...systemArt,
   ['hominid', 'Hominídea', 'Lobisomem', head(51, 18, 7) + path('M43 27Q51 24 59 27L65 50L62 62H58L60 43L57 54L59 88H53L50 65L47 88H41L44 53L41 44L40 62H35L37 42Z')],
   ['glabro', 'Glabro', 'Lobisomem', head(52, 15, 9) + path('M43 25L34 29L26 41L23 64L30 68L35 59L39 43L41 57L37 86L46 89L52 66L55 88H65L63 55L66 42L70 58L76 67L83 62L76 36L64 25Z')],
   ['crinos', 'Crinos', 'Lobisomem', path('M39 24L40 8L49 15L56 6L61 19L70 22L66 29L58 29L69 34L80 50L89 58L94 72L86 68L82 62L82 73L75 65L71 51L62 43L63 55L68 69L63 81L71 88H57L54 79L59 67L50 59L43 69L44 80L48 88H34L32 78L35 65L39 48L31 57L26 72L20 78L21 68L16 75L13 70L22 53L29 35Z')],

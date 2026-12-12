@@ -1,3 +1,4 @@
+import { addIllustratedPage } from './illustrated';
 import { GeometricLayoutTemplate, PaperThemeId, SystemPresetInfo } from '../../types/sheet';
 import { createSwadeDocument } from './swade';
 import { createDnd35Document } from './dnd35';
@@ -194,7 +195,7 @@ export const SYSTEM_PRESETS: SystemPresetInfo[] = [
   ...extraPresets.map(([id, name, edition, createDocument]) => ({
     id, name, shortName: name, edition, description: edition, accentColor: '#694437', highlights: [], createDocument,
   })),
-].map(preset => ({ ...preset, createDocument: () => decorate(reviewPreset(preset.createDocument())) }));
+].map(preset => ({ ...preset, createDocument: () => addIllustratedPage(decorate(reviewPreset(preset.createDocument()))) }));
 
 export function buildGeometricLayoutTemplates(theme: PaperThemeId): GeometricLayoutTemplate[] {
   return [

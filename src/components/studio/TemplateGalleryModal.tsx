@@ -1,3 +1,4 @@
+import { libraryImage } from '../../data/artLibrary';
 import { pageArtworkSvg } from '../../utils/pageArtwork';
 import type { PaperSizeId } from '../../types/sheet';
 import React, { useMemo, useRef, useState } from 'react';
@@ -413,6 +414,9 @@ export const TemplateGalleryModal: React.FC<TemplateGalleryModalProps> = ({
                 const normalize = (text: string) => text.toLowerCase().normalize('NFD').replace(/\p{M}/gu, '');
                 if (!normalize(`${preset.name} ${preset.edition}`).includes(normalize(search.trim()))) return null;
                 const { geometry, doc, page } = previews[index];
+                const illustration = doc.systemId === 'w5'
+                  ? doc.pages.find(sheet => sheet.name === 'Cinco formas')?.artwork?.[2]
+                  : doc.pages.at(-1)?.artwork?.[0];
                 const paper = PAPER_THEMES[chosenPaperTheme === 'preset_default' ? doc.paperTheme : chosenPaperTheme];
                 return (
                   <button
@@ -434,6 +438,10 @@ export const TemplateGalleryModal: React.FC<TemplateGalleryModalProps> = ({
                         ))}
                         <g dangerouslySetInnerHTML={{ __html: pageArtworkSvg(page.artwork ?? [], 'foreground', geometry.logicalW, geometry.logicalH, `gallery-${index}`) }} />
                       </svg>
+                      {illustration?.assetId && (
+                        <img src={libraryImage(illustration.assetId)} alt=""
+                          className="w-12 h-20 object-contain shrink-0" />
+                      )}
                       <div className="min-w-0">
                       <div className="flex items-center justify-between gap-2">
                         <span className="text-sm font-bold group-hover:underline">
