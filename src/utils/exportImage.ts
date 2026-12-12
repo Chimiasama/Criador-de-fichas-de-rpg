@@ -208,7 +208,7 @@ function renderZoneContentSvg(zone: SheetZone, fontFamily: string, blank: boolea
             : d.mode === 'ranks'
               ? `${(sk.ranks || 0) + (sk.misc || 0) >= 0 ? '+' : ''}${(sk.ranks || 0) + (sk.misc || 0)}`
               : d.mode === 'percent'
-                ? `${sk.base || 0}%`
+                ? `${sk.base ?? 0}% · ${Math.floor((sk.base ?? 0) / 2)} / ${Math.floor((sk.base ?? 0) / 5)}`
                 : `+${sk.ranks || 0}`;
         lines += `<text x="${sx}" y="${sy}" fill="${escapeXml(zone.style.textColor)}" font-family="sans-serif" font-size="10">${escapeXml(sk.name)}</text>`;
         lines += `<text x="${sx + colW - 6}" y="${sy}" text-anchor="end" fill="${escapeXml(zone.style.textColor)}" font-family="monospace" font-size="10" font-weight="700">${escapeXml(val)}</text>`;
