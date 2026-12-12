@@ -1,3 +1,4 @@
+import { ImageTransformControls } from './ImageTransformControls';
 import { RPG_ICON_MAP } from '../widgets/MediaWidgets';
 import React from 'react';
 import {
@@ -1115,6 +1116,11 @@ export const RightInspector: React.FC<RightInspectorProps> = ({
 
           {selectedWidget.data.type === 'image' && (
             <div className="space-y-2">
+              <ImageTransformControls value={selectedWidget.data} onChange={patch => {
+                if (selectedWidget.data.type === 'image') {
+                  onUpdateWidget(selectedZone.id, selectedWidget.id, { data: { ...selectedWidget.data, ...patch } });
+                }
+              }} />
               <div>
                 <div className="flex items-center justify-between text-[11px]">
                   <label className="font-medium studio-muted">Zoom do Retrato</label>
@@ -1124,9 +1130,10 @@ export const RightInspector: React.FC<RightInspectorProps> = ({
                 </div>
                 <input
                   type="range"
-                  min={1}
-                  max={2.2}
-                  step={0.05}
+                  aria-label="Zoom do Retrato"
+                  min={0.01}
+                  max={4}
+                  step={0.01}
                   value={selectedWidget.data.zoom ?? 1}
                   onChange={(e) =>
                     onUpdateWidget(selectedZone.id, selectedWidget.id, {

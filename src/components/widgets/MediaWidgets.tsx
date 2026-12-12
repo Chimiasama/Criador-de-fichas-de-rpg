@@ -1,3 +1,4 @@
+import type { ImageTransform } from '../../types/sheet';
 import { readImage } from '../../utils/images';
 import React, { useEffect, useRef, useState } from 'react';
 import {
@@ -115,7 +116,7 @@ export const RPG_ICON_MAP: Record<string, IconCompType> = {
   Star,
 };
 
-interface ImageWidgetProps {
+interface ImageWidgetProps extends ImageTransform {
   dataUrl: string;
   frameHeight: number;
   fit: 'cover' | 'contain';
@@ -143,6 +144,7 @@ export const ImageWidget: React.FC<ImageWidgetProps> = ({
   frameHeight,
   fit,
   caption,
+  rotation = 0, flipX = false, flipY = false,
   zoom = 1,
   posX = 50,
   posY = 50,
@@ -285,8 +287,8 @@ export const ImageWidget: React.FC<ImageWidgetProps> = ({
             draggable={false}
             style={{
               objectPosition: `${activeX}% ${activeY}%`,
-              transform: zoom !== 1 ? `scale(${zoom})` : undefined,
-              transformOrigin: `${activeX}% ${activeY}%`,
+              transform: `rotate(${rotation}deg) scale(${flipX ? -1 : 1}, ${flipY ? -1 : 1}) translate(${(activeX - 50) * (1 - zoom)}%, ${(activeY - 50) * (1 - zoom)}%) scale(${zoom})`,
+              transformOrigin: 'center',
             }}
             className={`w-full h-full max-h-full select-none pointer-events-none ${
               livePos ? '' : 'transition-transform duration-75'

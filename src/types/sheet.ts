@@ -189,6 +189,12 @@ export interface AdvanceItem {
   done: boolean;
 }
 
+export interface ImageTransform {
+  rotation?: number;
+  flipX?: boolean;
+  flipY?: boolean;
+}
+
 export type WidgetData =
   | { type: 'header'; fields: HeaderField[] }
   | { type: 'attributes'; mode: AttributeMode; layout?: 'vertical' | 'horizontal'; columns?: 2 | 3; items: AttributeItem[] }
@@ -216,7 +222,7 @@ export type WidgetData =
       size: 'sm' | 'base' | 'lg';
       lineStyle?: 'plain' | 'lined' | 'dotted';
     }
-  | {
+  | (ImageTransform & {
       type: 'image';
       dataUrl: string;
       fit: 'cover' | 'contain';
@@ -226,7 +232,7 @@ export type WidgetData =
       posY?: number;
       imageWidth?: number;
       imageHeight?: number;
-    }
+    })
   | { type: 'drawing'; dataUrl: string; height: number }
   | { type: 'icon'; iconName: string; color: string; size: number; label: string };
 
@@ -265,7 +271,7 @@ export interface SheetZone {
   widgets: SheetWidget[];
 }
 
-export interface PageArtwork {
+export interface PageArtwork extends ImageTransform {
   id: string;
   name: string;
   kind: 'stamp' | 'watermark' | 'pattern';

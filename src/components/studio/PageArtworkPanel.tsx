@@ -1,4 +1,5 @@
-import { useId, useState } from 'react';
+import { ImageTransformControls } from './ImageTransformControls';
+import { useId, useRef, useState } from 'react';
 import type { PageArtwork } from '../../types/sheet';
 import { readImage } from '../../utils/images';
 import { uid } from '../../utils/storage';
@@ -28,7 +29,6 @@ const fields = [
   { key: 'y', label: 'Posição vertical' },
   { key: 'width', label: 'Largura', min: 8 },
   { key: 'height', label: 'Altura', min: 8 },
-  { key: 'rotation', label: 'Rotação em graus', min: -360, max: 360 },
   { key: 'opacity', label: 'Opacidade', min: 0, max: 1, step: 0.05 },
 ] as const;
 
@@ -37,6 +37,8 @@ export function PageArtworkPanel({ artwork, pageWidth, pageHeight, onPortrait, o
   const [kind, setKind] = useState<ImageUse>('portrait');
   const [selected, setSelected] = useState(artwork.at(-1)?.id ?? '');
   const [error, setError] = useState('');
+  const drag = useRef<{ x: number; y: number; pointer: number } | null>(null);
+  const [offset, setOffset] = useState({ x: 0, y: 0 });
   const active = artwork.find(item => item.id === selected);
 
   async function upload(file: File) {
@@ -101,13 +103,61 @@ export function PageArtworkPanel({ artwork, pageWidth, pageHeight, onPortrait, o
           Travar posição e aparência
         </label>
         <fieldset disabled={active.locked} className="grid grid-cols-2 gap-2 text-xs disabled:opacity-50">
+          <svg aria-label="Arrastar imagem na folha" role="img"
+            viewBox={`0 0 ${pageWidth} ${pageHeight}`}
+            className="col-span-full mx-auto h-40 max-w-full touch-none cursor-move border bg-white"
+            style={{ aspectRatio: pageWidth / pageHeight }}
+            onPointerDown={event => {
+              if (active.locked || drag.current) return;
+              const point = new DOMPoint(event.clientX, event.clientY).matrixTransform(event.currentTarget.getScreenCTM()!.inverse());
+              drag.current = { x: point.x, y: point.y, pointer: event.pointerId };
+              event.currentTarget.setPointerCapture(event.pointerId);
+            }}
+            onPointerMove={event => {
+              if (drag.current?.pointer !== event.pointerId) return;
+              const point = new DOMPoint(event.clientX, event.clientY).matrixTransform(event.currentTarget.getScreenCTM()!.inverse());
+              setOffset({ x: point.x - drag.current.x, y: point.y - drag.current.y });
+            }}
+            onPointerUp={event => {
+              if (drag.current?.pointer !== event.pointerId) return;
+              drag.current = null;
+              if (offset.x || offset.y) onUpdate(active.id, { x: active.x + offset.x, y: active.y + offset.y });
+              setOffset({ x: 0, y: 0 });
+            }}
+            onLostPointerCapture={() => {
+              drag.current = null;
+              setOffset({ x: 0, y: 0 });
+            }}>
+            <g transform={`translate(${active.x + offset.x + active.width / 2} ${active.y + offset.y + active.height / 2}) rotate(${active.rotation}) scale(${active.flipX ? -1 : 1} ${active.flipY ? -1 : 1})`}>
+              <image href={active.dataUrl} x={-active.width / 2} y={-active.height / 2} width={active.width} height={active.height} />
+              <rect x={-active.width / 2} y={-active.height / 2} width={active.width} height={active.height} fill="none" stroke="#984328" strokeWidth={3} />
+            </g>
+          </svg>
+          <button type="button" className="col-span-full underline" onClick={() => onUpdate(active.id, {
+            x: (pageWidth - active.width) / 2, y: (pageHeight - active.height) / 2,
+          })}>Centralizar na folha</button>
+          <ImageTransformControls value={active} onChange={patch => onUpdate(active.id, patch)} />
+          <label className="col-span-full">Tamanho proporcional
+            <input type="range" aria-label="Tamanho proporcional" min={8} max={Math.max(pageWidth, pageHeight)}
+              className="w-full h-8 accent-[var(--app-accent)]" value={Math.max(active.width, active.height)}
+              onChange={event => {
+                const ratio = event.target.valueAsNumber / Math.max(active.width, active.height);
+                const width = active.width * ratio;
+                const height = active.height * ratio;
+                onUpdate(active.id, {
+                  width, height,
+                  x: active.x + (active.width - width) / 2,
+                  y: active.y + (active.height - height) / 2,
+                });
+              }} />
+          </label>
           {fields.map(field => <label key={field.key}>{field.label}
             <input key={`${active.id}-${field.key}-${active[field.key]}`} className="studio-input block w-full rounded border px-2 py-1"
               type="number" min={'min' in field ? field.min : undefined} max={'max' in field ? field.max : undefined}
-              step={'step' in field ? field.step : 1} defaultValue={active[field.key]} onBlur={event => {
+              step={'step' in field ? field.step : 'any'} defaultValue={Number(active[field.key].toFixed(2))} onBlur={event => {
                 if (!Number.isFinite(event.target.valueAsNumber) || !event.target.validity.valid) {
                   event.target.value = String(active[field.key]);
-                } else if (event.target.valueAsNumber !== active[field.key]) {
+                } else if (event.target.valueAsNumber !== Number(active[field.key].toFixed(2))) {
                   onUpdate(active.id, { [field.key]: event.target.valueAsNumber });
                 }
               }} />

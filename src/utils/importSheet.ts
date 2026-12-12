@@ -17,6 +17,12 @@ function entries(value: unknown, text: string[], numeric: string[] = []) {
   );
 }
 
+function validTransform(value: Record<string, unknown>) {
+  return (value.rotation === undefined || number(value.rotation)) &&
+    (value.flipX === undefined || typeof value.flipX === 'boolean') &&
+    (value.flipY === undefined || typeof value.flipY === 'boolean');
+}
+
 function validWidget(widget: unknown): boolean {
   if (!shape(widget) || !strings(widget.id) || !shape(widget.data) ||
       (widget.title !== undefined && !strings(widget.title))) return false;
@@ -42,7 +48,7 @@ function validWidget(widget: unknown): boolean {
     case 'divider': return strings(data.label);
     case 'table': return textArray(data.columns) && Array.isArray(data.rows) && data.rows.every(textArray);
     case 'richtext': return strings(data.content);
-    case 'image': return image(data.dataUrl) && strings(data.caption) && ['cover', 'contain'].includes(String(data.fit));
+    case 'image': return validTransform(data) && image(data.dataUrl) && strings(data.caption) && ['cover', 'contain'].includes(String(data.fit));
     case 'drawing': return image(data.dataUrl) && number(data.height);
     case 'icon': return strings(data.iconName) && strings(data.label) && strings(data.color) && number(data.size);
     default: return false;
@@ -72,7 +78,7 @@ export function isSheet(value: unknown): value is SheetDocument {
 }
 
 function validArtwork(item: unknown): boolean {
-  return shape(item) && strings(item.id) && strings(item.name) && image(item.dataUrl) &&
+  return shape(item) && validTransform(item) && strings(item.id) && strings(item.name) && image(item.dataUrl) &&
     ['stamp', 'watermark', 'pattern'].includes(String(item.kind)) &&
     ['x', 'y', 'width', 'height', 'rotation', 'opacity'].every(key => number(item[key])) &&
     number(item.width) && item.width > 0 && number(item.height) && item.height > 0 &&

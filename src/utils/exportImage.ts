@@ -1,6 +1,6 @@
 import { escapeXml } from './xml';
 import { saveFile } from './saveFile';
-import { pageArtworkSvg } from './pageArtwork';
+import { pageArtworkSvg, svgOrientation } from './pageArtwork';
 import { PAPER_THEMES } from '../data/presets/themes';
 import { PageFrameStyle, SheetDocument, SheetPage, SheetZone } from '../types/sheet';
 import { buildCornerOrnamentInnerSvg, buildPageFrameSvgInner } from './ornamentsSvg';
@@ -353,7 +353,7 @@ function renderZoneContentSvg(zone: SheetZone, fontFamily: string, blank: boolea
           const alignY = focusY < 1 / 3 ? 'Min' : focusY > 2 / 3 ? 'Max' : 'Mid';
           imageMarkup = `<image href="${href}" x="${(maxW - width) * focusX}" y="${(height - imageHeight) * focusY}" width="${width}" height="${imageHeight}" preserveAspectRatio="x${alignX}Y${alignY} ${d.fit === 'cover' ? 'slice' : 'meet'}" />`;
         }
-        lines += `<svg x="${xStart}" y="${top}" width="${maxW}" height="${height}" overflow="hidden">${imageMarkup}</svg>`;
+        lines += `<svg x="${xStart}" y="${top}" width="${maxW}" height="${height}" overflow="hidden"><g transform="${svgOrientation(d, maxW / 2, height / 2)}">${imageMarkup}</g></svg>`;
       } else {
         lines += `<image href="${href}" x="${xStart}" y="${top}" width="${maxW}" height="${height}" preserveAspectRatio="xMidYMid meet" />`;
       }

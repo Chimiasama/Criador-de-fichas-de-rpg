@@ -123,3 +123,48 @@ test('migra uma ficha do armazenamento antigo e mantém uma imagem maior que a c
     await legacy.close();
   }
 });
+
+test('edita carimbo com teclado, mouse e ângulo preciso e preserva a transformação', async ({ page }) => {
+  await newBlank(page);
+  await page.getByRole('button', { name: 'Inserir imagem', exact: true }).click();
+  const panel = page.getByRole('region', { name: 'Imagens da página' });
+  await panel.getByLabel('Uso', { exact: true }).selectOption('stamp');
+  await panel.locator('input[type=file]').setInputFiles({ name: 'selo.png', mimeType: 'image/png', buffer: png });
+  await panel.getByLabel('Tamanho proporcional').press('Home');
+  await expect(panel.getByLabel('Largura')).toHaveValue('8');
+  await panel.getByLabel('Rotação em graus').fill('32');
+  await panel.getByLabel('Rotação em graus').press('Enter');
+  await panel.getByRole('button', { name: 'Espelhar horizontal' }).click();
+  const preview = panel.getByRole('img');
+  await preview.scrollIntoViewIfNeeded();
+  const box = (await preview.boundingBox())!;
+  await page.mouse.move(box.x + 30, box.y + 40);
+  await page.mouse.down();
+  await page.mouse.move(box.x + 42, box.y + 50);
+  await page.mouse.up();
+  await expect(panel.getByLabel('Posição horizontal')).not.toHaveValue('393');
+  await expect(page.getByRole('status')).toHaveText('Fichas salvas');
+  await page.reload();
+  await page.getByRole('button', { name: 'Inserir imagem', exact: true }).click();
+  await expect(panel.getByLabel('Rotação em graus')).toHaveValue('32');
+  await expect(panel.getByRole('button', { name: 'Espelhar horizontal' })).toHaveAttribute('aria-pressed', 'true');
+  await panel.getByText('Fechar imagens').click();
+  const download = page.waitForEvent('download');
+  await page.getByRole('button', { name: 'SVG', exact: true }).click();
+  expect(await readFile(await (await download).path(), 'utf8')).toContain('rotate(32) scale(-1 1)');
+});
+
+test('reduz, gira e espelha o retrato na ficha e no SVG', async ({ page }) => {
+  await newBlank(page);
+  await page.getByRole('button', { name: 'Inserir imagem', exact: true }).click();
+  await page.getByRole('region', { name: 'Imagens da página' }).locator('input[type=file]')
+    .setInputFiles({ name: 'retrato.png', mimeType: 'image/png', buffer: png });
+  await page.getByLabel('Zoom do Retrato').press('Home');
+  await page.getByLabel('Rotação em graus').fill('35');
+  await page.getByLabel('Rotação em graus').press('Enter');
+  await page.getByRole('button', { name: 'Espelhar vertical' }).click();
+  await expect(page.locator('main img').first()).toHaveAttribute('style', /rotate\(35deg\).*scale\(1, -1\).*scale\(0.01\)/);
+  const download = page.waitForEvent('download');
+  await page.getByRole('button', { name: 'SVG', exact: true }).click();
+  expect(await readFile(await (await download).path(), 'utf8')).toContain('rotate(35) scale(1 -1)');
+});

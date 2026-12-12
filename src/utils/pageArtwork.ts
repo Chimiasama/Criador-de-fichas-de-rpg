@@ -1,4 +1,9 @@
-import type { PageArtwork } from '../types/sheet';
+import type { ImageTransform, PageArtwork } from '../types/sheet';
+
+export function svgOrientation(item: ImageTransform, cx: number, cy: number): string {
+  const angle = Number.isFinite(item.rotation) ? item.rotation : 0;
+  return `translate(${cx} ${cy}) rotate(${angle}) scale(${item.flipX ? -1 : 1} ${item.flipY ? -1 : 1}) translate(${-cx} ${-cy})`;
+}
 
 export function pageArtworkSvg(
   artwork: PageArtwork[],
@@ -20,9 +25,9 @@ export function pageArtworkSvg(
       const spacing = item.spacing ?? 12;
       const transform = `rotate(${rotation})`;
       return `<defs><pattern id="${id}" patternUnits="userSpaceOnUse" x="${x}" y="${y}"
-        width="${w + spacing}" height="${h + spacing}" patternTransform="${transform}">${image(0, 0)}</pattern></defs>
+        width="${w + spacing}" height="${h + spacing}" patternTransform="${transform}"><g transform="${svgOrientation({ ...item, rotation: 0 }, w / 2, h / 2)}">${image(0, 0)}</g></pattern></defs>
         <rect width="${width}" height="${height}" fill="url(#${id})" opacity="${opacity}" />`;
     }
-    return `<g opacity="${opacity}" transform="rotate(${rotation} ${x + w / 2} ${y + h / 2})">${image(x, y)}</g>`;
+    return `<g opacity="${opacity}" transform="${svgOrientation(item, x + w / 2, y + h / 2)}">${image(x, y)}</g>`;
   }).join('');
 }
