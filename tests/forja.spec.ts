@@ -307,3 +307,18 @@ test('personaliza os estilos do bloco e mantém as escolhas na impressão', asyn
   await expect(print.locator('table[data-table-lines="rows"]')).toBeVisible();
   await expect(print.getByRole('textbox', { name: 'Sigla', exact: true }).first()).toHaveValue('FOR');
 });
+
+test('muda o tema da ficha aberta pela paleta e pela biblioteca', async ({ page }) => {
+  await newBlank(page);
+  const sheet = page.locator('main [data-paper-theme]');
+  await page.getByRole('button', { name: 'Temas da ficha e do aplicativo' }).click();
+  await page.getByLabel('Tema da ficha atual').selectOption('obsidian');
+  await expect(sheet).toHaveAttribute('data-paper-theme', 'obsidian');
+  await expect(page.getByRole('status')).toHaveText('Fichas salvas');
+  await page.reload();
+  await expect(sheet).toHaveAttribute('data-paper-theme', 'obsidian');
+  await page.getByRole('button', { name: 'Nova ficha', exact: true }).click();
+  await page.getByLabel('Tema da nova ficha', { exact: true }).selectOption('parchment');
+  await page.getByRole('button', { name: 'Aplicar tema à ficha aberta' }).click();
+  await expect(sheet).toHaveAttribute('data-paper-theme', 'parchment');
+});

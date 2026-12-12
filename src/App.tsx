@@ -1447,10 +1447,11 @@ export default function App({ collection }: { collection: Collection }) {
               type="button"
               onClick={() => setAppThemeMenuOpen((v) => !v)}
               className="flex items-center gap-1.5 px-2.5 py-2 rounded-lg border studio-surface text-xs font-semibold transition-colors whitespace-nowrap shrink-0 hover:ring-1 hover:ring-[var(--app-accent)]"
-              title="Escolher entre os 12 temas visuais do aplicativo"
+              aria-label="Temas da ficha e do aplicativo"
+              title="Temas da ficha e do aplicativo"
             >
               <Palette className="w-3.5 h-3.5 studio-accent-text" />
-              <span className="hidden xl:inline">Tema App</span>
+              <span className="hidden xl:inline">Temas</span>
             </button>
 
             {appThemeMenuOpen && (
@@ -1461,7 +1462,7 @@ export default function App({ collection }: { collection: Collection }) {
                 />
                 <div className="absolute right-0 mt-1.5 w-72 studio-panel border rounded-xl shadow-2xl p-2.5 z-50 space-y-1.5 max-h-[75vh] overflow-y-auto">
                   <div className="flex items-center justify-between px-1 pb-1 border-b studio-border">
-                    <span className="text-xs font-bold">Temas do Aplicativo (12)</span>
+                    <span className="text-xs font-bold">Temas</span>
                     <button
                       type="button"
                       onClick={() => setAppThemeMenuOpen(false)}
@@ -1470,6 +1471,19 @@ export default function App({ collection }: { collection: Collection }) {
                       Fechar
                     </button>
                   </div>
+                  <label className="block text-xs font-semibold">
+                    Tema da ficha atual
+                    <select className="studio-input mt-1 w-full rounded border p-2 text-xs"
+                      value={activeDoc.paperTheme} onChange={event => {
+                        handleInspectorDocUpdate({ paperTheme: event.target.value as PaperThemeId });
+                        setAppThemeMenuOpen(false);
+                      }}>
+                      {(Object.keys(PAPER_THEMES) as PaperThemeId[]).map(id =>
+                        <option key={id} value={id}>{PAPER_THEMES[id].name}</option>
+                      )}
+                    </select>
+                  </label>
+                  <p className="px-1 pt-2 text-xs font-semibold">Tema da interface do app</p>
                   <div className="grid grid-cols-1 gap-1">
                     {(Object.keys(APP_THEMES) as AppThemeId[]).map((tid) => {
                       const t = APP_THEMES[tid];
@@ -2361,6 +2375,7 @@ export default function App({ collection }: { collection: Collection }) {
         activeSheetId={activeDoc.id}
         onClose={() => setGalleryOpen(false)}
         onSelectPreset={handleCreateFromPreset}
+        onApplyPaperTheme={paperTheme => handleInspectorDocUpdate({ paperTheme })}
         onOpenSavedSheet={(id) => {
           const target = sheets.find((s) => s.id === id);
           setActiveSheetId(id);

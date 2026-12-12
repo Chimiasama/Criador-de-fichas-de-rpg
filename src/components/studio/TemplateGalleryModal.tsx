@@ -23,6 +23,7 @@ interface TemplateGalleryModalProps {
   userTemplates: UserTemplate[];
   activeSheetId: string;
   onClose: () => void;
+  onApplyPaperTheme: (theme: PaperThemeId) => void;
   onSelectPreset: (
     preset: SystemPresetInfo,
     layoutVariant?: LayoutVariantId,
@@ -49,6 +50,7 @@ export const TemplateGalleryModal: React.FC<TemplateGalleryModalProps> = ({
   activeSheetId,
   onClose,
   onSelectPreset,
+  onApplyPaperTheme,
   onOpenSavedSheet,
   onDeleteSavedSheet,
   onSaveAsUserTemplate,
@@ -338,9 +340,10 @@ export const TemplateGalleryModal: React.FC<TemplateGalleryModalProps> = ({
               <div className="flex flex-col justify-between gap-2">
                 <div>
                   <label className="text-[11px] font-bold block mb-1.5">
-                    Tema Visual da Folha & Moldura (12 Temas)
+                    Tema da nova ficha e moldura
                   </label>
                   <select
+                    aria-label="Tema da nova ficha"
                     value={chosenPaperTheme}
                     onChange={(e) =>
                       setChosenPaperTheme(e.target.value as PaperThemeId | 'preset_default')
@@ -358,6 +361,16 @@ export const TemplateGalleryModal: React.FC<TemplateGalleryModalProps> = ({
                     })}
                   </select>
                 </div>
+
+                <button type="button" className="studio-input rounded border px-2 py-1.5 text-xs disabled:opacity-50"
+                  disabled={chosenPaperTheme === 'preset_default'}
+                  onClick={() => {
+                    if (chosenPaperTheme === 'preset_default') return;
+                    onApplyPaperTheme(chosenPaperTheme);
+                    close();
+                  }}>
+                  Aplicar tema à ficha aberta
+                </button>
 
                 <div className="grid grid-cols-4 sm:grid-cols-6 gap-1.5 pt-1">
                   {(Object.keys(PAPER_THEMES) as PaperThemeId[]).map((tid) => {

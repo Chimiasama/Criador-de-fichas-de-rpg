@@ -90,6 +90,7 @@ export const SheetCanvas: React.FC<SheetCanvasProps> = ({
       }`}
     >
       <div
+        data-paper-theme={theme.id}
         onClick={() => {
           onSelectZone(null);
           onSelectWidget(null);
