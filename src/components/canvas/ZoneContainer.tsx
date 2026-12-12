@@ -1,3 +1,4 @@
+import { blockAppearance } from '../../utils/blockStyle';
 import { FitText } from '../widgets/FitText';
 import { imageFrameHeight } from '../../utils/shapeGeometry';
 import React, { useEffect, useRef, useState } from 'react';
@@ -439,6 +440,7 @@ export const ZoneContainer: React.FC<ZoneContainerProps> = ({
   const insets = getShapeSafeInsets(zone);
   const centerTitle = style.titleAlign === 'center' || insets.headerCenterRecommended;
 
+  const appearance = blockAppearance(style);
   const safeContentScale = Math.max(0.68, Math.min(1.3, (contentScale || 1) * (zone.contentScale || 1)));
   const cornerOrnament = style.cornerOrnament || 'none';
 
@@ -673,7 +675,9 @@ export const ZoneContainer: React.FC<ZoneContainerProps> = ({
                 }
               : undefined
           }
-          className="flex flex-col"
+          className="sheet-block-content flex flex-col"
+          data-field-look={appearance.fieldLook}
+          data-field-spacing={appearance.spacing}
         >
           {style.showHeader && (
             <div
@@ -709,6 +713,7 @@ export const ZoneContainer: React.FC<ZoneContainerProps> = ({
           <div className="space-y-2 min-h-0">
             {zone.widgets.map((widget, idx) => (
               <WidgetRenderer
+                appearance={appearance}
                 attributes={attributes}
                 key={widget.id}
                 widget={widget}

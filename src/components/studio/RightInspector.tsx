@@ -1,3 +1,4 @@
+import { BlockAppearanceControls } from './BlockAppearanceControls';
 import { ImageTransformControls } from './ImageTransformControls';
 import { RPG_ICON_MAP } from '../widgets/MediaWidgets';
 import React from 'react';
@@ -655,6 +656,9 @@ export const RightInspector: React.FC<RightInspectorProps> = ({
               />
             </div>
           </div>
+
+          <BlockAppearanceControls style={selectedZone.style}
+            onChange={style => onUpdateZone(selectedZone.id, { style })} />
 
           <div className="grid grid-cols-3 gap-2">
             <div>

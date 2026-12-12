@@ -1,3 +1,4 @@
+import type { BlockAppearance } from '../../types/sheet';
 import { FitText } from './FitText';
 import React from 'react';
 import { Dices, Plus, Trash2 } from 'lucide-react';
@@ -8,6 +9,7 @@ import { uid } from '../../utils/storage';
 const SWADE_DICE = ['d4', 'd6', 'd8', 'd10', 'd12', 'd12+1', 'd12+2'];
 
 interface AttributesWidgetProps {
+  appearance: BlockAppearance;
   mode: AttributeMode;
   layout?: 'vertical' | 'horizontal';
   columns?: 2 | 3;
@@ -21,6 +23,7 @@ interface AttributesWidgetProps {
 }
 
 export const AttributesWidget: React.FC<AttributesWidgetProps> = ({
+  appearance,
   mode,
   layout = 'vertical',
   columns,
@@ -90,10 +93,10 @@ export const AttributesWidget: React.FC<AttributesWidgetProps> = ({
           return (
             <div
               key={item.id}
-              className={`group flex flex-wrap items-center justify-between gap-x-1.5 gap-y-0.5 py-0.5 px-1.5 rounded border ${borderCls}`}
+              data-attribute-card className={`group flex flex-wrap items-center justify-between gap-x-1.5 gap-y-0.5 py-0.5 px-1.5 rounded border ${borderCls}`}
             >
-              <div className="min-w-0 grow shrink basis-[126px] flex items-center gap-1">
-                {isEditMode && (
+              <div className={`min-w-0 grow shrink basis-[126px] flex gap-1 ${!isEditMode && appearance.attributeLabel === 'both' ? 'flex-col items-start' : 'items-center'}`}>
+                {(isEditMode || appearance.attributeLabel !== 'full') && (
                   <FitText
                     value={item.abbr}
                     onChange={(e) => updateItem(item.id, { abbr: e.target.value.toUpperCase().slice(0, 5) })}
@@ -104,6 +107,7 @@ export const AttributesWidget: React.FC<AttributesWidgetProps> = ({
                 <FitText
                   value={item.name}
                   onChange={(e) => updateItem(item.id, { name: e.target.value })}
+                  style={!isEditMode && appearance.attributeLabel === 'abbr' && item.abbr ? { display: 'none' } : undefined}
                   className="min-w-0 w-full flex-1 bg-transparent text-xs leading-tight font-medium focus:outline-none"
                   aria-label="Nome do atributo"
                 />

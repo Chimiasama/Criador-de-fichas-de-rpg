@@ -1,3 +1,4 @@
+import { blockAppearance } from './blockStyle';
 import { tableColumnWeights, wrapTableText } from './tableLayout';
 import { attributeValues, resolveDerived } from './derivedValue';
 import { escapeXml } from './xml';
@@ -152,6 +153,9 @@ function renderZoneContentSvg(zone: SheetZone, fontFamily: string, blank: boolea
   let curY = zone.y + insets.top + 12;
   const xStart = zone.x + insets.left;
   const maxW = Math.max(1, zone.w - insets.left - insets.right);
+  const appearance = blockAppearance(zone.style);
+  const fieldGap = appearance.spacing === 'airy' ? 7 : 3;
+  const stroke = escapeXml(zone.style.borderColor);
   const clipId = `clip-${escapeXml(zone.id)}`;
   let lines = '';
 
@@ -201,13 +205,21 @@ function renderZoneContentSvg(zone: SheetZone, fontFamily: string, blank: boolea
           : String(it.value);
         const valueWidth = Math.min(colW * 0.48, Math.max(30, rightVal.length * 7));
         const end = ax + colW - 5;
-        const label = it.name;
-        const stack = colW - valueWidth - 8 < label.length * 6.4;
-        const labelHeight = textLines(label, ax, curY, stack ? colW - 5 : colW - valueWidth - 8, 10, 'start', true);
+        const label = appearance.attributeLabel === 'abbr' && it.abbr ? it.abbr
+          : appearance.attributeLabel === 'both' && it.abbr ? `${it.abbr}\n${it.name}`
+          : it.name;
+        const stack = colW - valueWidth - 12 < Math.max(...label.split('\n').map(value => value.length)) * 6.4;
+        const before = lines;
+        lines = '';
+        const labelHeight = textLines(label, ax + 4, curY, stack ? colW - 9 : colW - valueWidth - 12, 10, 'start', true);
         const valueHeight = textLines(rightVal, end, curY + (stack ? labelHeight : 0), valueWidth, 10, 'end', true, 'monospace');
-        rowHeight = Math.max(rowHeight, stack ? labelHeight + valueHeight : Math.max(labelHeight, valueHeight));
+        const cellHeight = stack ? labelHeight + valueHeight : Math.max(labelHeight, valueHeight);
+        const look = appearance.fieldLook;
+        const card = look === 'plain' ? '' : `<rect x="${ax}" y="${curY - 10}" width="${colW - 2}" height="${cellHeight + 1}" rx="${look === 'pill' ? 8 : 3}" fill="${look === 'outline' ? 'none' : escapeXml(zone.style.textColor)}" fill-opacity=".08" stroke="${look === 'pill' ? 'none' : stroke}" stroke-opacity=".55" />`;
+        lines = before + card + lines;
+        rowHeight = Math.max(rowHeight, cellHeight);
         if (col === cols - 1 || idx === d.items.length - 1) {
-          curY += rowHeight + 3;
+          curY += rowHeight + fieldGap;
           rowHeight = 0;
         }
       });
@@ -317,22 +329,33 @@ function renderZoneContentSvg(zone: SheetZone, fontFamily: string, blank: boolea
       const weights = tableColumnWeights(d.columns, d.rows);
       const total = weights.reduce((sum, weight) => sum + weight, 0);
       const widths = weights.map(weight => weight / total * maxW);
+      const tableTop = curY - 10;
       const renderRow = (cells: string[], header = false) => {
         let x = xStart;
         let lineCount = 1;
         widths.forEach((width, index) => {
-          const content = wrapTableText(cells[index] ?? '', Math.max(1, Math.floor((width - 5) / 6)));
+          const content = wrapTableText(cells[index] ?? '', Math.max(1, Math.floor((width - 8) / 6)));
           lineCount = Math.max(lineCount, content.length);
           content.forEach((line, lineIndex) => {
-            lines += `<text x="${x}" y="${curY + lineIndex * 12}" fill="${escapeXml(zone.style.textColor)}" font-family="monospace" font-size="9.5"${header ? ' font-weight="700"' : ''}>${escapeXml(line)}</text>`;
+            lines += `<text x="${x + 3}" y="${curY + lineIndex * 12}" fill="${escapeXml(zone.style.textColor)}" font-family="monospace" font-size="9.5"${header ? ' font-weight="700"' : ''}>${escapeXml(line)}</text>`;
           });
           x += width;
         });
-        curY += lineCount * 12 + 2;
+        curY += lineCount * 12 + fieldGap;
       };
       renderRow(d.columns, true);
       for (const row of d.rows) {
+        if (appearance.tableLines !== 'none') lines += `<path d="M${xStart} ${curY - 10}h${maxW}" stroke="${stroke}" stroke-opacity=".5" />`;
         renderRow(d.columns.map((_, index) => blank && !(d.keepFirstColumn && index === 0) ? '___' : row[index] ?? ''));
+      }
+      const tableHeight = curY - 10 - tableTop;
+      if (appearance.tableOutline) lines += `<rect x="${xStart}" y="${tableTop}" width="${maxW}" height="${tableHeight}" fill="none" stroke="${stroke}" />`;
+      if (appearance.tableLines === 'grid') {
+        let x = xStart;
+        for (const width of widths.slice(0, -1)) {
+          x += width;
+          lines += `<path d="M${x} ${tableTop}v${tableHeight}" stroke="${stroke}" stroke-opacity=".5" />`;
+        }
       }
     } else if (d.type === 'divider') {
       lines += `<line x1="${xStart}" y1="${curY}" x2="${xStart + maxW}" y2="${curY}" stroke="${escapeXml(zone.style.borderColor)}" stroke-width="1" />`;

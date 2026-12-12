@@ -252,7 +252,16 @@ export interface SheetWidget {
   data: WidgetData;
 }
 
+export interface BlockAppearance {
+  tableLines: 'grid' | 'rows' | 'none';
+  tableOutline: boolean;
+  attributeLabel: 'full' | 'abbr' | 'both';
+  fieldLook: 'plain' | 'outline' | 'pill' | 'button';
+  spacing: 'compact' | 'airy';
+}
+
 export interface ZoneStyle {
+  appearance?: BlockAppearance;
   bgColor: string;
   borderColor: string;
   borderStyle: BorderStyleType;

@@ -56,6 +56,15 @@ function validWidget(widget: unknown): boolean {
   }
 }
 
+function validAppearance(value: unknown): boolean {
+  return shape(value)
+    && ['grid', 'rows', 'none'].includes(String(value.tableLines))
+    && typeof value.tableOutline === 'boolean'
+    && ['full', 'abbr', 'both'].includes(String(value.attributeLabel))
+    && ['plain', 'outline', 'pill', 'button'].includes(String(value.fieldLook))
+    && ['compact', 'airy'].includes(String(value.spacing));
+}
+
 function validZone(zone: unknown): boolean {
   if (!shape(zone) || !strings(zone.id) || !strings(zone.title) || !strings(zone.shape) || !shape(zone.style)) return false;
   const style = zone.style;
@@ -63,6 +72,7 @@ function validZone(zone: unknown): boolean {
     ['x', 'y', 'w', 'h', 'zIndex'].every(key => number(zone[key])) &&
     ['bgColor', 'borderColor', 'borderStyle', 'textColor'].every(key => strings(style[key])) &&
     (style.headerBg === undefined || strings(style.headerBg)) &&
+    (style.appearance === undefined || validAppearance(style.appearance)) &&
     number(style.borderWidth) && number(style.padding) &&
     Array.isArray(zone.widgets) && zone.widgets.every(validWidget);
 }

@@ -275,3 +275,35 @@ test('mostra os seis atributos de D&D 3.5 sem partir os nomes no celular', async
   expect(layout.map(field => field.name)).toEqual(['Força', 'Destreza', 'Constituição', 'Inteligência', 'Sabedoria', 'Carisma']);
   expect(layout.filter(field => !field.oneLine || !field.fits)).toEqual([]);
 });
+
+test('personaliza os estilos do bloco e mantém as escolhas na impressão', async ({ page }) => {
+  await start(page);
+  await page.getByLabel('Buscar modelos').fill('3.5');
+  await page.getByRole('button', { name: /Dungeons & Dragons 3.5/ }).click();
+  await page.locator('main').getByRole('textbox', { name: 'Resistência, linha 1', exact: true }).click();
+  const style = page.getByRole('group', { name: 'Estilo do bloco' });
+  await style.getByRole('button', { name: 'Limpo' }).click();
+  const resistance = page.locator('main table').filter({
+    has: page.getByRole('textbox', { name: 'Resistência, linha 1', exact: true }),
+  });
+  await expect(resistance).toHaveAttribute('data-table-lines', 'none');
+  await expect(resistance).toHaveCSS('border-top-width', '0px');
+  await style.getByLabel('Borda externa da tabela').check();
+  await style.getByLabel('Linhas da tabela').selectOption('rows');
+  await expect(resistance).toHaveAttribute('data-table-lines', 'rows');
+  await expect(resistance.locator('tbody tr').first().locator('td').nth(1)).toHaveCSS('border-left-width', '0px');
+
+  await page.locator('main').getByRole('textbox', { name: 'Nome do atributo', exact: true }).first().click();
+  await style.getByRole('button', { name: 'Cartões' }).click();
+  await style.getByLabel('Aparência dos campos').selectOption('pill');
+  await page.getByRole('button', { name: 'Ficha', exact: true }).click();
+  await expect(page.locator('main [data-field-look="pill"]')).toHaveCount(1);
+  await expect(page.locator('main').getByRole('textbox', { name: 'Sigla', exact: true }).first()).toHaveValue('FOR');
+  await expect(page.getByRole('status')).toHaveText('Fichas salvas');
+  await page.reload();
+  await page.emulateMedia({ media: 'print' });
+  const print = page.locator('.print-only-container');
+  await expect(print.locator('[data-field-look="pill"]')).toHaveCount(1);
+  await expect(print.locator('table[data-table-lines="rows"]')).toBeVisible();
+  await expect(print.getByRole('textbox', { name: 'Sigla', exact: true }).first()).toHaveValue('FOR');
+});

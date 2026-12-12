@@ -1,3 +1,4 @@
+import type { BlockAppearance } from '../../types/sheet';
 import { FitText } from './FitText';
 import { tableColumnWeights } from '../../utils/tableLayout';
 import { resolveDerived } from '../../utils/derivedValue';
@@ -628,6 +629,7 @@ export const DividerWidget: React.FC<DividerWidgetProps> = ({
 };
 
 interface TableWidgetProps {
+  appearance: BlockAppearance;
   keepFirstColumn?: boolean;
   columns: string[];
   rows: string[][];
@@ -638,6 +640,7 @@ interface TableWidgetProps {
 }
 
 export const TableWidget: React.FC<TableWidgetProps> = ({
+  appearance,
   keepFirstColumn = false,
   columns,
   rows,
@@ -678,7 +681,7 @@ export const TableWidget: React.FC<TableWidgetProps> = ({
         </button>
       )}
 
-      <table className={`w-full table-fixed border-collapse text-[10.5px] border ${borderCls}`}>
+      <table data-table-lines={appearance.tableLines} className={`sheet-styled-table w-full table-fixed border-collapse text-[10.5px] ${appearance.tableOutline ? `border ${borderCls}` : ''}`}>
         <colgroup>
           {weights.map((weight, index) => <col key={index} style={{
             width: `${weight / totalWeight * (isEditMode ? 95 : 100)}%`,
@@ -688,7 +691,7 @@ export const TableWidget: React.FC<TableWidgetProps> = ({
         <thead>
           <tr className={headerBg}>
             {columns.map((col, ci) => (
-              <th key={ci} className={`border ${borderCls} px-1.5 py-0.5 text-left font-semibold`}>
+              <th key={ci} className={`${borderCls} px-1.5 py-0.5 text-left font-semibold`}>
                 <FitText
                   rows={1}
                   aria-label={`Título da coluna ${ci + 1}`}
@@ -698,14 +701,14 @@ export const TableWidget: React.FC<TableWidgetProps> = ({
                 />
               </th>
             ))}
-            {isEditMode && <th className={`w-5 border ${borderCls} no-print`} />}
+            {isEditMode && <th className={`w-5 ${borderCls} no-print`} />}
           </tr>
         </thead>
         <tbody>
           {rows.map((row, ri) => (
             <tr key={ri} className="group">
               {columns.map((_, ci) => (
-                <td key={ci} className={`border ${borderCls} px-1.5 py-0.5`}>
+                <td key={ci} className={`${borderCls} px-1.5 py-0.5`}>
                   <FitText
                     rows={1}
                     aria-label={`${columns[ci]}, linha ${ri + 1}`}
@@ -716,7 +719,7 @@ export const TableWidget: React.FC<TableWidgetProps> = ({
                 </td>
               ))}
               {isEditMode && (
-                <td className={`border ${borderCls} text-center no-print`}>
+                <td className={`${borderCls} text-center no-print`}>
                   <button
                     type="button"
                     onClick={() => onChange({ rows: rows.filter((_, idx) => idx !== ri) })}

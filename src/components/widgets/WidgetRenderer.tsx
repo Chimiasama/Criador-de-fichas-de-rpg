@@ -1,3 +1,4 @@
+import type { BlockAppearance } from '../../types/sheet';
 import React from 'react';
 import { ArrowDown, ArrowUp, Trash2 } from 'lucide-react';
 import { SheetWidget, WidgetData } from '../../types/sheet';
@@ -20,6 +21,7 @@ import {
 
 interface WidgetRendererProps {
   widget: SheetWidget;
+  appearance: BlockAppearance;
   attributes?: ReadonlyMap<string, number>;
   index: number;
   totalCount: number;
@@ -39,6 +41,7 @@ interface WidgetRendererProps {
 
 export const WidgetRenderer: React.FC<WidgetRendererProps> = ({
   widget,
+  appearance,
   attributes,
   index,
   totalCount,
@@ -134,6 +137,7 @@ export const WidgetRenderer: React.FC<WidgetRendererProps> = ({
 
       {data.type === 'attributes' && (
         <AttributesWidget
+          appearance={appearance}
           mode={data.mode}
           layout={data.layout}
           columns={data.columns}
@@ -250,6 +254,7 @@ export const WidgetRenderer: React.FC<WidgetRendererProps> = ({
 
       {data.type === 'table' && (
         <TableWidget
+          appearance={appearance}
           keepFirstColumn={data.keepFirstColumn}
           columns={data.columns}
           rows={data.rows}
