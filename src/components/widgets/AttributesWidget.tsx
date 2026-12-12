@@ -93,12 +93,14 @@ export const AttributesWidget: React.FC<AttributesWidgetProps> = ({
               className={`group flex flex-wrap items-center justify-between gap-x-1.5 gap-y-0.5 py-0.5 px-1.5 rounded border ${borderCls}`}
             >
               <div className="min-w-0 grow shrink basis-[126px] flex items-center gap-1">
-                <FitText
-                  value={item.abbr}
-                  onChange={(e) => updateItem(item.id, { abbr: e.target.value.toUpperCase().slice(0, 5) })}
-                  className={`w-8 shrink-0 text-[10px] leading-tight font-mono-tabular font-bold uppercase px-1 py-0.5 rounded text-center ${inputBg} focus:outline-none`}
-                  aria-label="Sigla"
-                />
+                {isEditMode && (
+                  <FitText
+                    value={item.abbr}
+                    onChange={(e) => updateItem(item.id, { abbr: e.target.value.toUpperCase().slice(0, 5) })}
+                    className={`w-8 shrink-0 text-[10px] leading-tight font-mono-tabular font-bold uppercase px-1 py-0.5 rounded text-center ${inputBg} focus:outline-none`}
+                    aria-label="Sigla"
+                  />
+                )}
                 <FitText
                   value={item.name}
                   onChange={(e) => updateItem(item.id, { name: e.target.value })}

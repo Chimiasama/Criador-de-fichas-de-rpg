@@ -201,7 +201,7 @@ function renderZoneContentSvg(zone: SheetZone, fontFamily: string, blank: boolea
           : String(it.value);
         const valueWidth = Math.min(colW * 0.48, Math.max(30, rightVal.length * 7));
         const end = ax + colW - 5;
-        const label = `${it.abbr} · ${it.name}`;
+        const label = it.name;
         const stack = colW - valueWidth - 8 < label.length * 6.4;
         const labelHeight = textLines(label, ax, curY, stack ? colW - 5 : colW - valueWidth - 8, 10, 'start', true);
         const valueHeight = textLines(rightVal, end, curY + (stack ? labelHeight : 0), valueWidth, 10, 'end', true, 'monospace');

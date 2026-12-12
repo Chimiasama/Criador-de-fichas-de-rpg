@@ -245,6 +245,7 @@ test('quebra nomes de atributos e títulos em fichas existentes', async ({ page 
   await page.getByRole('button', { name: 'SVG', exact: true }).click();
   const svg = await readFile(await (await download).path(), 'utf8');
   expect(svg).toContain('personalizável');
+  expect(svg).not.toContain('FOR ·');
   await page.emulateMedia({ media: 'print' });
   const printed = page.locator('.print-only-container').getByRole('textbox', { name: 'Nome do atributo', exact: true }).first();
   await expect(printed).toHaveValue('Atributo de constituição com nome personalizável');
@@ -256,7 +257,9 @@ test('mostra os seis atributos de D&D 3.5 sem partir os nomes no celular', async
   await start(page);
   await page.getByLabel('Buscar modelos').fill('3.5');
   await page.getByRole('button', { name: /Dungeons & Dragons 3.5/ }).click();
+  await expect(page.locator('main').getByRole('textbox', { name: 'Sigla', exact: true }).first()).toHaveValue('FOR');
   await page.getByRole('button', { name: 'Ficha', exact: true }).click();
+  await expect(page.locator('main').getByRole('textbox', { name: 'Sigla', exact: true })).toHaveCount(0);
   const attrs = page.locator('main').getByRole('textbox', { name: 'Nome do atributo', exact: true });
   await expect(attrs).toHaveCount(6);
   const layout = await attrs.evaluateAll(fields => fields.map(node => {
