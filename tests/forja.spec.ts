@@ -327,4 +327,12 @@ test('muda o tema da ficha aberta pela paleta e pela biblioteca', async ({ page 
   await page.getByLabel('Tema da nova ficha', { exact: true }).selectOption('parchment');
   await page.getByRole('button', { name: 'Aplicar tema à ficha aberta' }).click();
   await expect(sheet).toHaveAttribute('data-paper-theme', 'parchment');
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.getByRole('button', { name: 'Temas da ficha e do aplicativo' }).click();
+  const mobileTheme = page.getByLabel('Tema da ficha atual');
+  const box = (await mobileTheme.boundingBox())!;
+  expect(box.x).toBeGreaterThanOrEqual(0);
+  expect(box.x + box.width).toBeLessThanOrEqual(390);
+  await mobileTheme.selectOption('obsidian');
+  await expect(sheet).toHaveAttribute('data-paper-theme', 'obsidian');
 });

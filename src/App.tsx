@@ -1460,7 +1460,7 @@ export default function App({ collection }: { collection: Collection }) {
                   onClick={() => setAppThemeMenuOpen(false)}
                   className="fixed inset-0 z-40"
                 />
-                <div className="absolute right-0 mt-1.5 w-72 studio-panel border rounded-xl shadow-2xl p-2.5 z-50 space-y-1.5 max-h-[75vh] overflow-y-auto">
+                <div className="absolute right-0 mt-1.5 w-72 max-sm:fixed max-sm:inset-x-3 max-sm:top-20 max-sm:w-auto studio-panel border rounded-xl shadow-2xl p-2.5 z-50 space-y-1.5 max-h-[75vh] overflow-y-auto">
                   <div className="flex items-center justify-between px-1 pb-1 border-b studio-border">
                     <span className="text-xs font-bold">Temas</span>
                     <button
