@@ -205,3 +205,29 @@ test('calcula iniciativa a partir do atributo no modo Ficha', async ({ page }) =
   await page.getByRole('button', { name: 'Ficha', exact: true }).click();
   await expect(page.locator('main input[readonly][value="8"]')).toHaveCount(1);
 });
+
+test('dá espaço às resistências de D&D 3.5 e quebra linhas quando necessário', async ({ page }) => {
+  await start(page);
+  await page.getByLabel('Buscar modelos').fill('3.5');
+  await page.getByRole('button', { name: /Dungeons & Dragons 3.5/ }).click();
+  const label = page.locator('main').getByRole('textbox', { name: 'Resistência, linha 1', exact: true });
+  await expect(label).toHaveValue('Fortitude (Constituição)');
+  const numeric = page.locator('main').getByRole('textbox', { name: 'Total, linha 1', exact: true });
+  expect((await label.boundingBox())!.width).toBeGreaterThan((await numeric.boundingBox())!.width * 2);
+  await label.fill('Fortitude (Constituição como atributo de referência)');
+  const fits = await label.evaluate((field: HTMLTextAreaElement) =>
+    field.scrollHeight <= field.clientHeight + 1 && field.scrollWidth <= field.clientWidth + 1
+  );
+  expect(fits).toBe(true);
+  const download = page.waitForEvent('download');
+  await page.getByRole('button', { name: 'SVG', exact: true }).click();
+  const svg = await readFile(await (await download).path(), 'utf8');
+  expect(svg).toContain('Constituição');
+  expect(svg).toContain('referência)');
+  await page.emulateMedia({ media: 'print' });
+  const printed = page.locator('.print-only-container').getByRole('textbox', { name: 'Resistência, linha 1', exact: true });
+  await expect(printed).toBeVisible();
+  expect(await printed.evaluate((field: HTMLTextAreaElement) =>
+    field.scrollHeight <= field.clientHeight + 1 && field.scrollWidth <= field.clientWidth + 1
+  )).toBe(true);
+});

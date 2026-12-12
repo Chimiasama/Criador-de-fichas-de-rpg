@@ -1,3 +1,4 @@
+import { tableColumnWeights } from '../../utils/tableLayout';
 import { resolveDerived } from '../../utils/derivedValue';
 import React from 'react';
 import { Check, Plus, Trash2 } from 'lucide-react';
@@ -663,6 +664,9 @@ export const TableWidget: React.FC<TableWidgetProps> = ({
   const headerBg = isDarkPaper ? 'bg-white/5' : 'bg-black/[0.04]';
   const mutedCls = isDarkPaper ? 'text-stone-400' : 'text-stone-500';
 
+  const weights = tableColumnWeights(columns, rows);
+  const totalWeight = weights.reduce((sum, weight) => sum + weight, 0);
+
   const updateCell = (rIdx: number, cIdx: number, val: string) => {
     const next = rows.map((row, idx) =>
       idx === rIdx ? row.map((cell, ci) => (ci === cIdx ? val : cell)) : row
@@ -688,16 +692,23 @@ export const TableWidget: React.FC<TableWidgetProps> = ({
         </button>
       )}
 
-      <table className={`w-full border-collapse text-[10.5px] border ${borderCls}`}>
+      <table className={`w-full table-fixed border-collapse text-[10.5px] border ${borderCls}`}>
+        <colgroup>
+          {weights.map((weight, index) => <col key={index} style={{
+            width: `${weight / totalWeight * (isEditMode ? 95 : 100)}%`,
+          }} />)}
+          {isEditMode && <col className="w-[5%] no-print" />}
+        </colgroup>
         <thead>
           <tr className={headerBg}>
             {columns.map((col, ci) => (
               <th key={ci} className={`border ${borderCls} px-1.5 py-0.5 text-left font-semibold`}>
-                <input
-                  type="text"
+                <textarea
+                  rows={1}
+                  aria-label={`Título da coluna ${ci + 1}`}
                   value={col}
                   onChange={(e) => updateCol(ci, e.target.value)}
-                  className="w-full bg-transparent text-[10px] font-semibold focus:outline-none"
+                  className="block w-full min-w-0 resize-none [field-sizing:content] break-words overflow-hidden bg-transparent text-[10px] font-semibold leading-tight focus:outline-none"
                 />
               </th>
             ))}
@@ -709,11 +720,12 @@ export const TableWidget: React.FC<TableWidgetProps> = ({
             <tr key={ri} className="group">
               {columns.map((_, ci) => (
                 <td key={ci} className={`border ${borderCls} px-1.5 py-0.5`}>
-                  <input
-                    type="text"
+                  <textarea
+                    rows={1}
+                    aria-label={`${columns[ci]}, linha ${ri + 1}`}
                     value={isBlankPrint && !(keepFirstColumn && ci === 0) ? '' : row[ci] ?? ''}
                     onChange={(e) => updateCell(ri, ci, e.target.value)}
-                    className="w-full bg-transparent text-[10.5px] font-mono-tabular leading-tight focus:outline-none min-h-[14px]"
+                    className="block w-full min-w-0 resize-none [field-sizing:content] break-words overflow-hidden bg-transparent text-[10.5px] font-mono-tabular leading-tight focus:outline-none min-h-[14px]"
                   />
                 </td>
               ))}

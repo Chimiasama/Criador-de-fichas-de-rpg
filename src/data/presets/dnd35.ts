@@ -139,11 +139,12 @@ export function createDnd35Document(): SheetDocument {
                 id: uid('w'),
                 data: {
                   type: 'table',
+                  keepFirstColumn: true,
                   columns: ['Resistência', 'Total', 'Base', 'Atrib.', 'Mág.', 'Outros'],
                   rows: [
-                    ['Fortitude (CON)', '+7', '+4', '+2', '+1', '0'],
-                    ['Reflexos (DES)', '+5', '+3', '+2', '0', '0'],
-                    ['Vontade (SAB)', '+2', '+1', '0', '+1', '0'],
+                    ['Fortitude (Constituição)', '+7', '+4', '+2', '+1', '0'],
+                    ['Reflexos (Destreza)', '+5', '+3', '+2', '0', '0'],
+                    ['Vontade (Sabedoria)', '+2', '+1', '0', '+1', '0'],
                   ],
                 },
               },

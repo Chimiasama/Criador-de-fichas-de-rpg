@@ -1,3 +1,4 @@
+import { tableColumnWeights, wrapTableText } from './tableLayout';
 import { attributeValues, resolveDerived } from './derivedValue';
 import { escapeXml } from './xml';
 import { saveFile } from './saveFile';
@@ -293,18 +294,25 @@ function renderZoneContentSvg(zone: SheetZone, fontFamily: string, blank: boolea
         }
       }
     } else if (d.type === 'table') {
-      const cols = d.columns.length || 1;
-      const cw = maxW / cols;
-      d.columns.forEach((c, ci) => {
-        lines += `<text x="${xStart + ci * cw}" y="${curY}" fill="${escapeXml(zone.style.textColor)}" font-family="sans-serif" font-size="9.5" font-weight="700">${escapeXml(c)}</text>`;
-      });
-      curY += 13;
-      for (const row of d.rows) {
-        d.columns.forEach((_, ci) => {
-          const val = blank && !(d.keepFirstColumn && ci === 0) ? '___' : row[ci] || '';
-          lines += `<text x="${xStart + ci * cw}" y="${curY}" fill="${escapeXml(zone.style.textColor)}" font-family="monospace" font-size="9.5">${escapeXml(val.slice(0, 18))}</text>`;
+      const weights = tableColumnWeights(d.columns, d.rows);
+      const total = weights.reduce((sum, weight) => sum + weight, 0);
+      const widths = weights.map(weight => weight / total * maxW);
+      const renderRow = (cells: string[], header = false) => {
+        let x = xStart;
+        let lineCount = 1;
+        widths.forEach((width, index) => {
+          const content = wrapTableText(cells[index] ?? '', Math.max(1, Math.floor((width - 5) / 6)));
+          lineCount = Math.max(lineCount, content.length);
+          content.forEach((line, lineIndex) => {
+            lines += `<text x="${x}" y="${curY + lineIndex * 12}" fill="${escapeXml(zone.style.textColor)}" font-family="monospace" font-size="9.5"${header ? ' font-weight="700"' : ''}>${escapeXml(line)}</text>`;
+          });
+          x += width;
         });
-        curY += 14;
+        curY += lineCount * 12 + 2;
+      };
+      renderRow(d.columns, true);
+      for (const row of d.rows) {
+        renderRow(d.columns.map((_, index) => blank && !(d.keepFirstColumn && index === 0) ? '___' : row[index] ?? ''));
       }
     } else if (d.type === 'divider') {
       lines += `<line x1="${xStart}" y1="${curY}" x2="${xStart + maxW}" y2="${curY}" stroke="${escapeXml(zone.style.borderColor)}" stroke-width="1" />`;
