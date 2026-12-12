@@ -11,3 +11,7 @@ coverage/
 /.gradle-cache/
 /playwright-report/
 /test-results/
+/windows/bin/
+/windows/obj/
+/windows/publish/
+/windows/output/

@@ -1,0 +1,40 @@
+name: Testes e instalador Windows 11
+on:
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  windows:
+    runs-on: windows-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-node@v5
+        with:
+          node-version: 24
+          cache: npm
+      - run: npm ci --legacy-peer-deps
+      - run: npm run lint
+      - run: npm run build
+      - run: npx playwright install chromium
+      - run: npm test
+      - uses: actions/setup-dotnet@v5
+        with:
+          dotnet-version: 10.0.x
+      - run: dotnet publish windows/Forja.csproj -c Release -r win-x64 --self-contained true -o windows/publish
+      - name: Gerar instalador
+        run: |
+          $compiler = "${env:ProgramFiles(x86)}\Inno Setup 6\ISCC.exe"
+          if (!(Test-Path $compiler)) { choco install innosetup -y --no-progress }
+          & $compiler windows/setup.iss
+      - name: Instalar e abrir o editor
+        run: |
+          $setup = Start-Process windows/output/Forja-de-Fichas-Windows-x64.exe -ArgumentList '/VERYSILENT','/NORESTART' -Wait -PassThru
+          if ($setup.ExitCode -ne 0) { throw "Falha ao instalar" }
+          $app = Start-Process "$env:LOCALAPPDATA\Programs\ForjaDeFichas\Forja.exe" -ArgumentList '--test' -PassThru
+          if (!$app.WaitForExit(60000) -or $app.ExitCode -ne 0) { throw "Falha ao abrir o editor" }
+      - uses: actions/upload-artifact@v6
+        with:
+          name: Forja-Windows-11-x64
+          path: windows/output/*.exe
+          if-no-files-found: error
