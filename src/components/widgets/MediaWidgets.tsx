@@ -1,3 +1,4 @@
+import { FitText } from './FitText';
 import type { ImageTransform } from '../../types/sheet';
 import { readImage } from '../../utils/images';
 import React, { useEffect, useRef, useState } from 'react';
@@ -552,8 +553,7 @@ export const IconWidget: React.FC<IconWidgetProps> = ({
       <div className="flex items-center justify-center">
         <IconComp style={{ color, width: size, height: size }} />
       </div>
-      <input
-        type="text"
+      <FitText
         value={label}
         onChange={(e) => onChange({ label: e.target.value })}
         placeholder="Legenda do símbolo"

@@ -1,3 +1,4 @@
+import { FitText } from './FitText';
 import { tableColumnWeights } from '../../utils/tableLayout';
 import { resolveDerived } from '../../utils/derivedValue';
 import React from 'react';
@@ -35,8 +36,7 @@ export const HeaderWidget: React.FC<HeaderWidgetProps> = ({
         return (
           <div key={field.id} className={`${spanCls} border-b ${borderCls} pb-[1px] group relative min-w-0`}>
             <div className="flex items-center justify-between">
-              <input
-                type="text"
+              <FitText
                 value={field.label}
                 onChange={(e) => updateField(field.id, { label: e.target.value })}
                 className={`w-full bg-transparent text-[9px] font-semibold tracking-wide leading-tight ${mutedCls} focus:outline-none`}
@@ -51,8 +51,7 @@ export const HeaderWidget: React.FC<HeaderWidgetProps> = ({
                 </button>
               )}
             </div>
-            <input
-              type="text"
+            <FitText
               value={isBlankPrint ? '' : field.value}
               onChange={(e) => updateField(field.id, { value: e.target.value })}
               placeholder={isBlankPrint ? '' : '—'}
@@ -129,22 +128,19 @@ export const DerivedWidget: React.FC<DerivedWidgetProps> = ({
                 <Trash2 className="w-2.5 h-2.5" />
               </button>
             )}
-            <input
-              type="text"
+            <FitText
               value={item.label}
               onChange={(e) => updateItem(item.id, { label: e.target.value })}
               className={`block w-full text-center bg-transparent text-[9.5px] font-semibold leading-tight ${mutedCls} focus:outline-none`}
             />
-            <input
-              type="text"
+            <FitText
               title={isEditMode ? 'Digite um valor ou use uma fórmula como =DES+2' : undefined}
               value={isBlankPrint ? '' : isEditMode ? item.value : resolveDerived(item.value, attributes)}
               readOnly={!isEditMode && item.value.startsWith('=')}
               onChange={(e) => updateItem(item.id, { value: e.target.value })}
               className="block w-full text-center bg-transparent font-mono-tabular text-sm font-bold leading-tight focus:outline-none my-0.5 min-h-[16px]"
             />
-            <input
-              type="text"
+            <FitText
               value={item.subtitle || ''}
               onChange={(e) => updateItem(item.id, { subtitle: e.target.value })}
               placeholder={isBlankPrint ? '' : 'detalhe'}
@@ -213,15 +209,13 @@ export const TraitsWidget: React.FC<TraitsWidgetProps> = ({
       {items.map((item) => (
         <div key={item.id} className={`group pb-1 border-b ${borderCls}`}>
           <div className="flex items-center justify-between gap-2">
-            <input
-              type="text"
+            <FitText
               value={isBlankPrint ? '' : item.title}
               onChange={(e) => updateItem(item.id, { title: e.target.value })}
               placeholder={isBlankPrint ? '' : 'Nome do traço / vantagem'}
               className="min-w-0 flex-1 bg-transparent text-[11.5px] font-semibold leading-tight focus:outline-none min-h-[16px]"
             />
-            <input
-              type="text"
+            <FitText
               value={isBlankPrint ? '' : item.category || ''}
               onChange={(e) => updateItem(item.id, { category: e.target.value })}
               placeholder={isBlankPrint ? '' : 'Categoria'}
@@ -238,7 +232,7 @@ export const TraitsWidget: React.FC<TraitsWidgetProps> = ({
               </button>
             )}
           </div>
-          <textarea
+          <FitText
             value={isBlankPrint ? '' : item.description}
             onChange={(e) => updateItem(item.id, { description: e.target.value })}
             rows={1}
@@ -311,29 +305,25 @@ export const PowersWidget: React.FC<PowersWidgetProps> = ({
       {items.map((item) => (
         <div key={item.id} className={`group rounded border ${borderCls} px-2 py-1 space-y-0.5`}>
           <div className="flex items-center gap-1.5">
-            <input
-              type="text"
+            <FitText
               value={isBlankPrint ? '' : item.name}
               onChange={(e) => updateItem(item.id, { name: e.target.value })}
               placeholder={isBlankPrint ? '' : 'Nome do poder / magia'}
               className="min-w-0 flex-1 bg-transparent text-[11px] font-bold leading-tight focus:outline-none"
             />
-            <input
-              type="text"
+            <FitText
               value={isBlankPrint ? '' : item.cost}
               onChange={(e) => updateItem(item.id, { cost: e.target.value })}
               placeholder="Custo"
               className={`w-14 text-center text-[9.5px] font-mono-tabular font-semibold px-1 py-0.5 rounded ${chipBg} focus:outline-none`}
             />
-            <input
-              type="text"
+            <FitText
               value={isBlankPrint ? '' : item.range}
               onChange={(e) => updateItem(item.id, { range: e.target.value })}
               placeholder="Alcance"
               className={`w-16 text-center text-[9.5px] font-mono-tabular px-1 py-0.5 rounded ${chipBg} focus:outline-none`}
             />
-            <input
-              type="text"
+            <FitText
               value={isBlankPrint ? '' : item.duration}
               onChange={(e) => updateItem(item.id, { duration: e.target.value })}
               placeholder="Duração"
@@ -349,8 +339,7 @@ export const PowersWidget: React.FC<PowersWidgetProps> = ({
               </button>
             )}
           </div>
-          <input
-            type="text"
+          <FitText
             value={isBlankPrint ? '' : item.summary}
             onChange={(e) => updateItem(item.id, { summary: e.target.value })}
             placeholder={isBlankPrint ? '' : 'Manifestação, dano ou efeito...'}
@@ -408,8 +397,7 @@ export const AmmoWidget: React.FC<AmmoWidgetProps> = ({
       {items.map((item) => (
         <div key={item.id} className="space-y-1">
           <div className="flex items-center justify-between gap-2">
-            <input
-              type="text"
+            <FitText
               value={item.name}
               onChange={(e) => updateItem(item.id, { name: e.target.value })}
               className="min-w-0 flex-1 bg-transparent text-[11px] font-semibold focus:outline-none"
@@ -559,12 +547,11 @@ export const AdvancesWidget: React.FC<AdvancesWidgetProps> = ({
                 ))}
               </select>
             ) : (
-              <span className={`text-[9.5px] font-semibold uppercase tracking-wide shrink-0 w-16 truncate ${mutedCls}`}>
+              <span className={`text-[9.5px] font-semibold uppercase tracking-wide shrink-0 w-16 break-words ${mutedCls}`}>
                 {it.rank}
               </span>
             )}
-            <input
-              type="text"
+            <FitText
               value={isBlankPrint ? '' : it.note}
               onChange={(e) => updateItem(it.id, { note: e.target.value })}
               placeholder="Vantagem, atributo ou perícia..."
@@ -626,8 +613,7 @@ export const DividerWidget: React.FC<DividerWidgetProps> = ({
         <span className="w-2 h-2 rotate-45 border border-current opacity-60 shrink-0" />
       )}
       {label ? (
-        <input
-          type="text"
+        <FitText
           value={label}
           onChange={(e) => onChange({ label: e.target.value })}
           className="text-center bg-transparent text-[10px] font-bold uppercase tracking-widest opacity-75 focus:outline-none w-auto max-w-[160px]"
@@ -703,7 +689,7 @@ export const TableWidget: React.FC<TableWidgetProps> = ({
           <tr className={headerBg}>
             {columns.map((col, ci) => (
               <th key={ci} className={`border ${borderCls} px-1.5 py-0.5 text-left font-semibold`}>
-                <textarea
+                <FitText
                   rows={1}
                   aria-label={`Título da coluna ${ci + 1}`}
                   value={col}
@@ -720,7 +706,7 @@ export const TableWidget: React.FC<TableWidgetProps> = ({
             <tr key={ri} className="group">
               {columns.map((_, ci) => (
                 <td key={ci} className={`border ${borderCls} px-1.5 py-0.5`}>
-                  <textarea
+                  <FitText
                     rows={1}
                     aria-label={`${columns[ci]}, linha ${ri + 1}`}
                     value={isBlankPrint && !(keepFirstColumn && ci === 0) ? '' : row[ci] ?? ''}
@@ -842,13 +828,13 @@ export const RichTextWidget: React.FC<RichTextWidgetProps> = ({
         : undefined;
 
   return (
-    <textarea
+    <FitText
       value={isBlankPrint ? '' : content}
       onChange={(e) => onChange({ content: e.target.value })}
       rows={5}
       style={bgStyle}
       placeholder={isBlankPrint ? '' : 'Escreva notas livres, histórico, magias ou regras...'}
-      className={`w-full h-full min-h-[76px] bg-transparent leading-snug focus:outline-none resize-none ${sizeCls} ${alignCls}`}
+      className={`w-full min-h-[110px] bg-transparent leading-snug focus:outline-none resize-none ${sizeCls} ${alignCls}`}
     />
   );
 };

@@ -201,9 +201,9 @@ test('calcula iniciativa a partir do atributo no modo Ficha', async ({ page }) =
   await page.getByLabel('Buscar modelos').fill('cyberpunk');
   await page.getByRole('button', { name: /Cyberpunk RED/ }).click();
   await page.getByRole('button', { name: 'Combate e blindagem', exact: true }).click();
-  await expect(page.locator('main input[value="=REF"]')).toHaveCount(1);
+  await expect(page.locator('main textarea').filter({ hasText: '=REF' })).toHaveCount(1);
   await page.getByRole('button', { name: 'Ficha', exact: true }).click();
-  await expect(page.locator('main input[readonly][value="8"]')).toHaveCount(1);
+  await expect(page.locator('main textarea[readonly]').filter({ hasText: /^8$/ })).toHaveCount(1);
 });
 
 test('dá espaço às resistências de D&D 3.5 e quebra linhas quando necessário', async ({ page }) => {
@@ -230,4 +230,23 @@ test('dá espaço às resistências de D&D 3.5 e quebra linhas quando necessári
   expect(await printed.evaluate((field: HTMLTextAreaElement) =>
     field.scrollHeight <= field.clientHeight + 1 && field.scrollWidth <= field.clientWidth + 1
   )).toBe(true);
+});
+
+test('quebra nomes de atributos e títulos em fichas existentes', async ({ page }) => {
+  await start(page);
+  await page.getByLabel('Buscar modelos').fill('3.5');
+  await page.getByRole('button', { name: /Dungeons & Dragons 3.5/ }).click();
+  const attribute = page.locator('main').getByRole('textbox', { name: 'Nome do atributo', exact: true }).first();
+  const initial = await attribute.boundingBox();
+  await attribute.fill('Atributo de constituição com nome personalizável');
+  expect((await attribute.boundingBox())!.height).toBeGreaterThan(initial!.height);
+  await expect(attribute).toHaveCSS('overflow-wrap', 'anywhere');
+  const download = page.waitForEvent('download');
+  await page.getByRole('button', { name: 'SVG', exact: true }).click();
+  const svg = await readFile(await (await download).path(), 'utf8');
+  expect(svg).toContain('personalizável');
+  await page.emulateMedia({ media: 'print' });
+  const printed = page.locator('.print-only-container').getByRole('textbox', { name: 'Nome do atributo', exact: true }).first();
+  await expect(printed).toHaveValue('Atributo de constituição com nome personalizável');
+  expect(await printed.evaluate(field => field.scrollHeight <= field.clientHeight + 1)).toBe(true);
 });

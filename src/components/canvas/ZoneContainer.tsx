@@ -1,3 +1,4 @@
+import { FitText } from '../widgets/FitText';
 import { imageFrameHeight } from '../../utils/shapeGeometry';
 import React, { useEffect, useRef, useState } from 'react';
 import { AlertTriangle, GripVertical, Lock, Plus, Trash2, Unlock } from 'lucide-react';
@@ -36,6 +37,7 @@ interface ZoneContainerProps {
   snapToGrid: boolean;
   autoFitLayout?: boolean;
   isEditMode: boolean;
+  isPrintMode?: boolean;
   isSelected: boolean;
   isBlankPrint?: boolean;
   selectedWidgetId: string | null;
@@ -68,6 +70,7 @@ export const ZoneContainer: React.FC<ZoneContainerProps> = ({
   snapToGrid,
   autoFitLayout = true,
   isEditMode,
+  isPrintMode = false,
   isSelected,
   isBlankPrint = false,
   selectedWidgetId,
@@ -645,7 +648,7 @@ export const ZoneContainer: React.FC<ZoneContainerProps> = ({
         </div>
       )}
 
-      {/* Inner Content Area — NO internal scrollbars (100% print fidelity) */}
+      {/* Print keeps the authored dimensions. The editor can scroll within a full zone. */}
       <div
         ref={innerRef}
         style={{
@@ -655,7 +658,7 @@ export const ZoneContainer: React.FC<ZoneContainerProps> = ({
           paddingBottom: `${insets.bottom}px`,
           paddingLeft: `${insets.left}px`,
         }}
-        className={`relative w-full h-full overflow-hidden ${
+        className={`relative w-full h-full ${isPrintMode ? 'overflow-hidden' : 'overflow-x-hidden overflow-y-auto'} ${
           !isSvgPolygon ? roundedClass : ''
         }`}
       >
@@ -693,8 +696,7 @@ export const ZoneContainer: React.FC<ZoneContainerProps> = ({
                     : ''
               }`}
             >
-              <input
-                type="text"
+              <FitText
                 value={zone.title}
                 onChange={(e) => onUpdateZone({ title: e.target.value })}
                 className={`w-full bg-transparent text-[11.5px] font-bold tracking-wide uppercase focus:outline-none ${fontHeadingCls} ${
@@ -768,7 +770,7 @@ export const ZoneContainer: React.FC<ZoneContainerProps> = ({
                 e.stopPropagation();
                 onBeginTransform?.();
                 const cur = zone.contentScale ?? 1;
-                onUpdateZone({ contentScale: Math.max(0.72, Number((cur - 0.06).toFixed(2))) });
+                onUpdateZone({ contentScale: Math.min(cur, Math.max(0.85, Number((cur - 0.06).toFixed(2)))) });
               }}
               className="px-1.5 py-0 rounded bg-black/25 hover:bg-black/40"
               title="Reduzir levemente a escala apenas desta zona"

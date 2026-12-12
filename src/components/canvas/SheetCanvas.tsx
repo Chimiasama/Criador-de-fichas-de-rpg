@@ -156,6 +156,7 @@ export const SheetCanvas: React.FC<SheetCanvasProps> = ({
               snapToGrid={doc.snapToGrid}
               autoFitLayout={doc.autoFitLayout !== false}
               isEditMode={isEditMode}
+              isPrintMode={isPrintMode}
               isSelected={isZoneSelected}
               isBlankPrint={isBlankPrint}
               selectedWidgetId={selectedWidgetId}

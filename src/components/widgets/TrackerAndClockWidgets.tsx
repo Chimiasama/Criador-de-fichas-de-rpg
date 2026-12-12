@@ -1,3 +1,4 @@
+import { FitText } from './FitText';
 import React from 'react';
 import { Plus, RotateCcw, Trash2 } from 'lucide-react';
 import { TrackerRow } from '../../types/sheet';
@@ -37,8 +38,7 @@ export const TrackerWidget: React.FC<TrackerWidgetProps> = ({
       {rows.map((row) => (
         <div key={row.id} className="space-y-0.5">
           <div className="flex items-center justify-between gap-2">
-            <input
-              type="text"
+            <FitText
               value={row.label}
               onChange={(e) => updateRow(row.id, { label: e.target.value })}
               className="bg-transparent text-[11.5px] font-semibold focus:outline-none min-w-0 flex-1"
@@ -196,8 +196,7 @@ export const ClockWidget: React.FC<ClockWidgetProps> = ({
         </button>
       </div>
 
-      <input
-        type="text"
+      <FitText
         value={caption}
         onChange={(e) => onChange({ caption: e.target.value })}
         className="w-full text-center bg-transparent text-[11px] font-medium focus:outline-none"

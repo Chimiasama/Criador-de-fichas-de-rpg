@@ -152,3 +152,14 @@
     break-after: auto;
   }
 }
+
+/* Every textual field on the sheet wraps at the authored font size. */
+.sheet-fit-text {
+  display: block;
+  min-width: 0;
+  resize: none;
+  field-sizing: content;
+  overflow-wrap: anywhere;
+  white-space: pre-wrap;
+  overflow-x: hidden;
+}

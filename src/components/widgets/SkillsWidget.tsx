@@ -1,3 +1,4 @@
+import { FitText } from './FitText';
 import React from 'react';
 import { Check, Dices, Plus, Trash2 } from 'lucide-react';
 import { SWADE_SKILL_CATALOG } from '../../data/presets/swade';
@@ -121,16 +122,14 @@ export const SkillsWidget: React.FC<SkillsWidgetProps> = ({
                   </button>
                 )}
 
-                <input
-                  type="text"
+                <FitText
                   value={item.name}
                   onChange={(e) => updateItem(item.id, { name: e.target.value })}
-                  className="min-w-0 flex-1 bg-transparent text-[11px] font-medium leading-tight focus:outline-none truncate"
+                  className="min-w-0 flex-1 bg-transparent text-[11px] font-medium leading-tight focus:outline-none"
                 />
 
                 {showAttr && (
-                  <input
-                    type="text"
+                  <FitText
                     value={item.attr}
                     onChange={(e) => updateItem(item.id, { attr: e.target.value.toUpperCase().slice(0, 4) })}
                     className={`w-7 text-center bg-transparent text-[9.5px] font-mono-tabular ${mutedCls} focus:outline-none shrink-0`}
