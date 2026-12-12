@@ -186,8 +186,8 @@ function renderZoneContentSvg(zone: SheetZone, fontFamily: string, blank: boolea
         line(`${f.label}: ${val}`);
       }
     } else if (d.type === 'attributes') {
-      const isHoriz = d.layout === 'horizontal' && maxW >= 260;
-      const cols = isHoriz ? (d.columns || (d.items.length >= 6 ? 3 : 2)) : 1;
+      const preferredColumns = d.columns ?? (d.items.length >= 6 ? 3 : 2);
+      const cols = d.layout !== 'horizontal' || maxW < 294 ? 1 : preferredColumns === 3 && maxW >= 448 ? 3 : 2;
       const colW = maxW / cols;
       let rowHeight = 0;
       d.items.forEach((it, idx) => {
@@ -201,9 +201,11 @@ function renderZoneContentSvg(zone: SheetZone, fontFamily: string, blank: boolea
           : String(it.value);
         const valueWidth = Math.min(colW * 0.48, Math.max(30, rightVal.length * 7));
         const end = ax + colW - 5;
-        rowHeight = Math.max(rowHeight,
-          textLines(`${it.abbr} · ${it.name}`, ax, curY, colW - valueWidth - 8, 10, 'start', true),
-          textLines(rightVal, end, curY, valueWidth, 10, 'end', true, 'monospace'));
+        const label = `${it.abbr} · ${it.name}`;
+        const stack = colW - valueWidth - 8 < label.length * 6.4;
+        const labelHeight = textLines(label, ax, curY, stack ? colW - 5 : colW - valueWidth - 8, 10, 'start', true);
+        const valueHeight = textLines(rightVal, end, curY + (stack ? labelHeight : 0), valueWidth, 10, 'end', true, 'monospace');
+        rowHeight = Math.max(rowHeight, stack ? labelHeight + valueHeight : Math.max(labelHeight, valueHeight));
         if (col === cols - 1 || idx === d.items.length - 1) {
           curY += rowHeight + 3;
           rowHeight = 0;

@@ -79,159 +79,161 @@ export const AttributesWidget: React.FC<AttributesWidgetProps> = ({
   const isHorizontal = layout === 'horizontal';
   const horizCols = columns ?? (items.length >= 6 ? 3 : 2);
   const containerClass = isHorizontal
-    ? `grid gap-1.5 ${horizCols === 3 ? 'grid-cols-2 sm:grid-cols-3' : 'grid-cols-2'}`
-    : 'space-y-1.5';
+    ? `sheet-attribute-grid grid gap-1.5 ${horizCols === 3 ? 'sheet-attribute-grid-three' : ''}`
+    : 'space-y-0.5';
 
   return (
-    <div className={containerClass}>
-      {items.map((item) => {
-        const modStr = formatMod(item.value);
-        return (
-          <div
-            key={item.id}
-            className={`group flex items-center justify-between gap-1.5 py-1 px-1.5 rounded border ${borderCls}`}
-          >
-            <div className="min-w-0 flex-1 flex items-center gap-1.5">
-              <FitText
-                value={item.abbr}
-                onChange={(e) => updateItem(item.id, { abbr: e.target.value.toUpperCase().slice(0, 5) })}
-                className={`w-11 shrink-0 text-[10px] font-mono-tabular font-bold uppercase px-1 py-0.5 rounded text-center ${inputBg} focus:outline-none`}
-                aria-label="Sigla"
-              />
-              <FitText
-                value={item.name}
-                onChange={(e) => updateItem(item.id, { name: e.target.value })}
-                className="min-w-0 flex-1 bg-transparent text-xs font-medium focus:outline-none"
-                aria-label="Nome do atributo"
-              />
-            </div>
-
-            <div className="flex items-center gap-1.5 shrink-0">
-              {mode === 'die' && (
-                isBlankPrint ? (
-                  <span className={`w-11 h-5 rounded border ${borderCls} inline-block`} />
-                ) : (
-                  <select
-                    value={item.die || 'd4'}
-                    onChange={(e) => updateItem(item.id, { die: e.target.value })}
-                    className={`font-mono-tabular text-xs font-semibold px-1.5 py-0.5 rounded border ${borderCls} ${inputBg} focus:outline-none cursor-pointer`}
-                  >
-                    {SWADE_DICE.map((d) => (
-                      <option key={d} value={d} className="text-stone-900 bg-white">
-                        {d}
-                      </option>
-                    ))}
-                  </select>
-                )
-              )}
-
-              {mode === 'scoreMod' && (
-                <div className="flex items-center gap-1">
-                  <input
-                    type="text"
-                    value={isBlankPrint ? '' : String(item.value)}
-                    onChange={(e) => updateItem(item.id, { value: Number(e.target.value) || 0 })}
-                    className={`w-11 text-center font-mono-tabular text-xs font-semibold py-0.5 rounded ${
-                      isBlankPrint ? `border ${borderCls} bg-transparent` : inputBg
-                    } focus:outline-none`}
-                  />
-                  <span
-                    className={`w-9 text-center font-mono-tabular text-xs font-bold py-0.5 rounded border ${borderCls} min-h-[22px]`}
-                  >
-                    {isBlankPrint ? '' : modStr}
-                  </span>
-                </div>
-              )}
-
-              {mode === 'percent' && (
-                <div className="flex items-center gap-1 font-mono-tabular text-[11px]">
-                  <input
-                    type="text"
-                    value={isBlankPrint ? '' : String(item.value)}
-                    onChange={(e) => updateItem(item.id, { value: Number(e.target.value) || 0 })}
-                    className={`w-11 text-center font-bold py-0.5 rounded ${
-                      isBlankPrint ? `border ${borderCls} bg-transparent` : inputBg
-                    } focus:outline-none`}
-                  />
-                  <span className={`${mutedCls} w-7 text-center`} title="Metade (Difícil)">
-                    {isBlankPrint ? '__' : Math.floor(item.value / 2)}
-                  </span>
-                  <span className={`${mutedCls} w-6 text-center`} title="Quinto (Extremo)">
-                    {isBlankPrint ? '__' : Math.floor(item.value / 5)}
-                  </span>
-                </div>
-              )}
-
-              {mode === 'dots' && (
-                <div className="flex items-center gap-1">
-                  {Array.from({ length: item.max || 4 }).map((_, idx) => {
-                    const filled = !isBlankPrint && idx < item.value;
-                    return (
-                      <button
-                        key={idx}
-                        type="button"
-                        onClick={() => updateItem(item.id, { value: idx + 1 === item.value ? idx : idx + 1 })}
-                        className={`w-3.5 h-3.5 rounded-full border transition-colors ${
-                          filled
-                            ? 'bg-amber-600 border-amber-600'
-                            : isDarkPaper
-                              ? 'border-stone-500 hover:border-amber-500'
-                              : 'border-stone-400 hover:border-amber-700'
-                        }`}
-                        title={`${idx + 1} pontos`}
-                      />
-                    );
-                  })}
-                </div>
-              )}
-
-              {mode === 'value' && (
-                <input
-                  type="text"
-                  value={isBlankPrint ? '' : String(item.value)}
-                  onChange={(e) => updateItem(item.id, { value: Number(e.target.value) || 0 })}
-                  className={`w-12 text-center font-mono-tabular text-xs font-bold py-0.5 rounded ${
-                    isBlankPrint ? `border ${borderCls} bg-transparent` : inputBg
-                  } focus:outline-none`}
+    <div className="sheet-attribute-region">
+      <div className={containerClass}>
+        {items.map((item) => {
+          const modStr = formatMod(item.value);
+          return (
+            <div
+              key={item.id}
+              className={`group flex flex-wrap items-center justify-between gap-x-1.5 gap-y-0.5 py-0.5 px-1.5 rounded border ${borderCls}`}
+            >
+              <div className="min-w-0 grow shrink basis-[126px] flex items-center gap-1">
+                <FitText
+                  value={item.abbr}
+                  onChange={(e) => updateItem(item.id, { abbr: e.target.value.toUpperCase().slice(0, 5) })}
+                  className={`w-8 shrink-0 text-[10px] leading-tight font-mono-tabular font-bold uppercase px-1 py-0.5 rounded text-center ${inputBg} focus:outline-none`}
+                  aria-label="Sigla"
                 />
-              )}
+                <FitText
+                  value={item.name}
+                  onChange={(e) => updateItem(item.id, { name: e.target.value })}
+                  className="min-w-0 w-full flex-1 bg-transparent text-xs leading-tight font-medium focus:outline-none"
+                  aria-label="Nome do atributo"
+                />
+              </div>
 
-              {!isEditMode && mode !== 'value' && (
-                <button
-                  type="button"
-                  onClick={() => handleRollAttr(item)}
-                  className={`p-1 rounded hover:bg-amber-600/15 ${mutedCls} hover:text-amber-700 transition-colors no-print`}
-                  title={`Rolar ${item.name}`}
-                >
-                  <Dices className="w-3.5 h-3.5" />
-                </button>
-              )}
+              <div className="ml-auto flex max-w-full flex-wrap items-center justify-end gap-1">
+                {mode === 'die' && (
+                  isBlankPrint ? (
+                    <span className={`w-11 h-5 rounded border ${borderCls} inline-block`} />
+                  ) : (
+                    <select
+                      value={item.die || 'd4'}
+                      onChange={(e) => updateItem(item.id, { die: e.target.value })}
+                      className={`font-mono-tabular text-xs font-semibold px-1.5 py-0.5 rounded border ${borderCls} ${inputBg} focus:outline-none cursor-pointer`}
+                    >
+                      {SWADE_DICE.map((d) => (
+                        <option key={d} value={d} className="text-stone-900 bg-white">
+                          {d}
+                        </option>
+                      ))}
+                    </select>
+                  )
+                )}
 
-              {isEditMode && (
-                <button
-                  type="button"
-                  onClick={() => removeItem(item.id)}
-                  className="p-0.5 text-stone-400 hover:text-red-600 transition-colors no-print"
-                  title="Remover atributo"
-                >
-                  <Trash2 className="w-3 h-3" />
-                </button>
-              )}
+                {mode === 'scoreMod' && (
+                  <div className="flex items-center gap-1">
+                    <input
+                      type="text"
+                      value={isBlankPrint ? '' : String(item.value)}
+                      onChange={(e) => updateItem(item.id, { value: Number(e.target.value) || 0 })}
+                      className={`w-7 text-center font-mono-tabular text-xs leading-tight font-semibold py-0.5 rounded ${
+                        isBlankPrint ? `border ${borderCls} bg-transparent` : inputBg
+                      } focus:outline-none`}
+                    />
+                    <span
+                      className={`w-7 text-center font-mono-tabular text-xs leading-tight font-bold py-0.5 rounded border ${borderCls} min-h-[18px]`}
+                    >
+                      {isBlankPrint ? '' : modStr}
+                    </span>
+                  </div>
+                )}
+
+                {mode === 'percent' && (
+                  <div className="flex items-center gap-1 font-mono-tabular text-[11px]">
+                    <input
+                      type="text"
+                      value={isBlankPrint ? '' : String(item.value)}
+                      onChange={(e) => updateItem(item.id, { value: Number(e.target.value) || 0 })}
+                      className={`w-11 text-center font-bold py-0.5 rounded ${
+                        isBlankPrint ? `border ${borderCls} bg-transparent` : inputBg
+                      } focus:outline-none`}
+                    />
+                    <span className={`${mutedCls} w-7 text-center`} title="Metade (Difícil)">
+                      {isBlankPrint ? '__' : Math.floor(item.value / 2)}
+                    </span>
+                    <span className={`${mutedCls} w-6 text-center`} title="Quinto (Extremo)">
+                      {isBlankPrint ? '__' : Math.floor(item.value / 5)}
+                    </span>
+                  </div>
+                )}
+
+                {mode === 'dots' && (
+                  <div className="flex flex-wrap items-center gap-1">
+                    {Array.from({ length: item.max || 4 }).map((_, idx) => {
+                      const filled = !isBlankPrint && idx < item.value;
+                      return (
+                        <button
+                          key={idx}
+                          type="button"
+                          onClick={() => updateItem(item.id, { value: idx + 1 === item.value ? idx : idx + 1 })}
+                          className={`w-3.5 h-3.5 rounded-full border transition-colors ${
+                            filled
+                              ? 'bg-amber-600 border-amber-600'
+                              : isDarkPaper
+                                ? 'border-stone-500 hover:border-amber-500'
+                                : 'border-stone-400 hover:border-amber-700'
+                          }`}
+                          title={`${idx + 1} pontos`}
+                        />
+                      );
+                    })}
+                  </div>
+                )}
+
+                {mode === 'value' && (
+                  <input
+                    type="text"
+                    value={isBlankPrint ? '' : String(item.value)}
+                    onChange={(e) => updateItem(item.id, { value: Number(e.target.value) || 0 })}
+                    className={`w-12 text-center font-mono-tabular text-xs font-bold py-0.5 rounded ${
+                      isBlankPrint ? `border ${borderCls} bg-transparent` : inputBg
+                    } focus:outline-none`}
+                  />
+                )}
+
+                {!isEditMode && mode !== 'value' && (
+                  <button
+                    type="button"
+                    onClick={() => handleRollAttr(item)}
+                    className={`shrink-0 p-0.5 rounded hover:bg-amber-600/15 ${mutedCls} hover:text-amber-700 transition-colors no-print`}
+                    title={`Rolar ${item.name}`}
+                  >
+                    <Dices className="w-3.5 h-3.5" />
+                  </button>
+                )}
+
+                {isEditMode && (
+                  <button
+                    type="button"
+                    onClick={() => removeItem(item.id)}
+                    className="p-0.5 text-stone-400 hover:text-red-600 transition-colors no-print"
+                    title="Remover atributo"
+                  >
+                    <Trash2 className="w-3 h-3" />
+                  </button>
+                )}
+              </div>
             </div>
-          </div>
-        );
-      })}
+          );
+        })}
 
-      {isEditMode && (
-        <button
-          type="button"
-          onClick={addItem}
-          className={`w-full flex items-center justify-center gap-1 py-1 text-[10.5px] font-medium rounded border border-dashed ${borderCls} ${mutedCls} hover:opacity-100 opacity-75 transition-opacity no-print`}
-        >
-          <Plus className="w-3 h-3" />
-          Adicionar atributo
-        </button>
-      )}
+        {isEditMode && (
+          <button
+            type="button"
+            onClick={addItem}
+            className={`w-full flex items-center justify-center gap-1 py-1 text-[10.5px] font-medium rounded border border-dashed ${borderCls} ${mutedCls} hover:opacity-100 opacity-75 transition-opacity no-print`}
+          >
+            <Plus className="w-3 h-3" />
+            Adicionar atributo
+          </button>
+        )}
+      </div>
     </div>
   );
 };

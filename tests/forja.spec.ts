@@ -250,3 +250,25 @@ test('quebra nomes de atributos e títulos em fichas existentes', async ({ page 
   await expect(printed).toHaveValue('Atributo de constituição com nome personalizável');
   expect(await printed.evaluate(field => field.scrollHeight <= field.clientHeight + 1)).toBe(true);
 });
+
+test('mostra os seis atributos de D&D 3.5 sem partir os nomes no celular', async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  await start(page);
+  await page.getByLabel('Buscar modelos').fill('3.5');
+  await page.getByRole('button', { name: /Dungeons & Dragons 3.5/ }).click();
+  await page.getByRole('button', { name: 'Ficha', exact: true }).click();
+  const attrs = page.locator('main').getByRole('textbox', { name: 'Nome do atributo', exact: true });
+  await expect(attrs).toHaveCount(6);
+  const layout = await attrs.evaluateAll(fields => fields.map(node => {
+    const field = node as HTMLTextAreaElement;
+    const row = field.closest('.group')!;
+    const zone = field.closest('.overflow-y-auto')!;
+    return {
+      name: field.value,
+      oneLine: field.scrollHeight <= parseFloat(getComputedStyle(field).lineHeight) + 1,
+      fits: row.getBoundingClientRect().bottom <= zone.getBoundingClientRect().bottom + 1,
+    };
+  }));
+  expect(layout.map(field => field.name)).toEqual(['Força', 'Destreza', 'Constituição', 'Inteligência', 'Sabedoria', 'Carisma']);
+  expect(layout.filter(field => !field.oneLine || !field.fits)).toEqual([]);
+});

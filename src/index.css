@@ -163,3 +163,13 @@
   white-space: pre-wrap;
   overflow-x: hidden;
 }
+
+/* Measure the attribute block itself so the same layout works on screen and paper. */
+.sheet-attribute-region { container-type: inline-size; }
+.sheet-attribute-grid { grid-template-columns: minmax(0, 1fr); }
+@container (min-width: 294px) {
+  .sheet-attribute-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+}
+@container (min-width: 448px) {
+  .sheet-attribute-grid-three { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+}
