@@ -58,7 +58,7 @@ export const SheetCanvas: React.FC<SheetCanvasProps> = ({
     dy: number;
   } | null>(null);
   const rawTheme = PAPER_THEMES[doc.paperTheme] || PAPER_THEMES.crisp;
-  const inkSaverActive = isInkSaverPrint && (isPrintMode || !isEditMode);
+  const inkSaverActive = isInkSaverPrint && isPrintMode;
   const theme = inkSaverActive && rawTheme.isDark ? PAPER_THEMES.ink_minimal : rawTheme;
   const isDarkPaper = !inkSaverActive && isDarkPaperTheme(doc.paperTheme);
   const geom = getDocumentCanvasGeometry(doc);

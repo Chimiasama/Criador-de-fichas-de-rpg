@@ -314,6 +314,12 @@ test('muda o tema da ficha aberta pela paleta e pela biblioteca', async ({ page 
   await page.getByRole('button', { name: 'Temas da ficha e do aplicativo' }).click();
   await page.getByLabel('Tema da ficha atual').selectOption('obsidian');
   await expect(sheet).toHaveAttribute('data-paper-theme', 'obsidian');
+  await page.getByTitle(/fundo branco econômico/).click();
+  await page.getByRole('button', { name: 'Ficha', exact: true }).click();
+  await expect(sheet).toHaveAttribute('data-paper-theme', 'obsidian');
+  await page.emulateMedia({ media: 'print' });
+  await expect(page.locator('.print-only-container [data-paper-theme]').first()).toHaveAttribute('data-paper-theme', 'ink_minimal');
+  await page.emulateMedia({ media: 'screen' });
   await expect(page.getByRole('status')).toHaveText('Fichas salvas');
   await page.reload();
   await expect(sheet).toHaveAttribute('data-paper-theme', 'obsidian');
