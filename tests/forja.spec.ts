@@ -288,6 +288,13 @@ test('personaliza os estilos do bloco e mantém as escolhas na impressão', asyn
   });
   await expect(resistance).toHaveAttribute('data-table-lines', 'none');
   await expect(resistance).toHaveCSS('border-top-width', '0px');
+  const block = resistance.locator('xpath=ancestor::div[contains(@class,"sheet-block-content")]');
+  await expect(block).toHaveAttribute('data-field-spacing', 'airy');
+  await expect(block).toHaveAttribute('data-fit-spacing', 'compact');
+  await expect.poll(() => block.evaluate(content => {
+    const box = content.parentElement!;
+    return box.scrollHeight - box.clientHeight;
+  })).toBeLessThanOrEqual(1);
   await style.getByLabel('Borda externa da tabela').check();
   await style.getByLabel('Linhas da tabela').selectOption('rows');
   await expect(resistance).toHaveAttribute('data-table-lines', 'rows');
@@ -305,6 +312,7 @@ test('personaliza os estilos do bloco e mantém as escolhas na impressão', asyn
   const print = page.locator('.print-only-container');
   await expect(print.locator('[data-field-look="pill"]')).toHaveCount(1);
   await expect(print.locator('table[data-table-lines="rows"]')).toBeVisible();
+  await expect(print.locator('.preview-cut-warning')).toHaveCount(0);
   await expect(print.getByRole('textbox', { name: 'Sigla', exact: true }).first()).toHaveValue('FOR');
 });
 

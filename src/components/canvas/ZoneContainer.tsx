@@ -1,7 +1,7 @@
 import { blockAppearance } from '../../utils/blockStyle';
 import { FitText } from '../widgets/FitText';
 import { imageFrameHeight } from '../../utils/shapeGeometry';
-import React, { useEffect, useRef, useState } from 'react';
+import React, { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { AlertTriangle, GripVertical, Lock, Plus, Trash2, Unlock } from 'lucide-react';
 import { SheetFontStyle, SheetWidget, SheetZone, WidgetData } from '../../types/sheet';
 import { getFontClass } from '../../data/presets/themes';
@@ -123,13 +123,19 @@ export const ZoneContainer: React.FC<ZoneContainerProps> = ({
     const padTop = parseFloat(containerStyle.paddingTop) || 0;
     const padBottom = parseFloat(containerStyle.paddingBottom) || 0;
     const available = container.clientHeight - padTop - padBottom;
-    const needed = content.getBoundingClientRect().height / Math.max(0.1, zoom);
+    const measureContent = () => content.getBoundingClientRect().height / Math.max(0.1, zoom);
+    content.removeAttribute('data-fit-spacing');
+    let needed = measureContent();
+    if (content.dataset.fieldSpacing === 'airy' && needed > available) {
+      content.dataset.fitSpacing = 'compact';
+      needed = measureContent();
+    }
     const diff = Math.ceil(needed - available);
     setOverflowDelta(diff > 3 ? diff : 0);
   };
 
-  // Measure whether widgets overflow the physical box so nothing is silently hidden on print
-  useEffect(() => {
+  // Prefer the chosen spacing, then recover padding before reporting a cut.
+  useLayoutEffect(() => {
     runOverflowCheck();
     const ro = new ResizeObserver(() => {
       if (!dragRef.current) runOverflowCheck();
@@ -138,7 +144,7 @@ export const ZoneContainer: React.FC<ZoneContainerProps> = ({
     if (contentWrapRef.current) ro.observe(contentWrapRef.current);
     return () => ro.disconnect();
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [zone.w, zone.h, zone.widgets, zone.contentScale, zoom, contentScale, isEditMode]);
+  }, [zone.w, zone.h, zone.widgets, zone.contentScale, zoom, contentScale, isEditMode, isPrintMode, isBlankPrint, zone.style, zone.title]);
 
   useEffect(() => {
     return () => {
@@ -669,11 +675,7 @@ export const ZoneContainer: React.FC<ZoneContainerProps> = ({
           ref={contentWrapRef}
           style={
             safeContentScale !== 1
-              ? {
-                  transform: `scale(${safeContentScale})`,
-                  transformOrigin: 'top left',
-                  width: `${100 / safeContentScale}%`,
-                }
+              ? { zoom: safeContentScale }
               : undefined
           }
           className="sheet-block-content flex flex-col"
