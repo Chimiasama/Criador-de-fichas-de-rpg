@@ -336,3 +336,34 @@ test('muda o tema da ficha aberta pela paleta e pela biblioteca', async ({ page 
   await mobileTheme.selectOption('obsidian');
   await expect(sheet).toHaveAttribute('data-paper-theme', 'obsidian');
 });
+
+test('mostra todos os atributos SWADE sem rolagem interna no celular', async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  await start(page);
+  await page.getByLabel('Buscar modelos').fill('SWADE');
+  await page.getByRole('button', { name: /Savage Worlds — Edição Aventura/ }).click();
+  await page.getByRole('button', { name: 'Ficha', exact: true }).click();
+  const attributes = page.locator('main .sheet-attribute-region').first();
+  await expect(attributes.getByRole('textbox', { name: 'Nome do atributo' })).toHaveCount(5);
+
+  // Native selects differ by platform. Check the row with a wider control, too.
+  await page.addStyleTag({ content: 'main .sheet-attribute-region select { min-width: 86px }' });
+  const layout = await attributes.evaluate(region => {
+    const zone = region.closest('.overflow-y-auto')!;
+    const bounds = zone.getBoundingClientRect();
+    const rows = [...region.querySelectorAll('[data-attribute-card]')].map(row => {
+      const field = row.querySelector<HTMLTextAreaElement>('[aria-label="Nome do atributo"]')!;
+      const die = row.querySelector('select')!.getBoundingClientRect();
+      const label = field.getBoundingClientRect();
+      return {
+        name: field.value,
+        fits: label.top >= bounds.top && die.bottom <= bounds.bottom + 1,
+        sideBySide: label.right <= die.left + 1 && label.top < die.bottom && die.top < label.bottom,
+      };
+    });
+    return { rows, overflow: zone.scrollHeight - zone.clientHeight };
+  });
+  expect(layout.rows.map(row => row.name)).toEqual(['Agilidade', 'Astúcia', 'Espírito', 'Força', 'Vigor']);
+  expect(layout.rows.filter(row => !row.fits || !row.sideBySide)).toEqual([]);
+  expect(layout.overflow).toBeLessThanOrEqual(1);
+});
