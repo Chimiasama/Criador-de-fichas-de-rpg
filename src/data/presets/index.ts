@@ -1,3 +1,5 @@
+import type { SheetDocument, SheetZone } from '../../types/sheet';
+import { isStandaloneExtra, removeSheetExtras } from '../../utils/reclaimSheetSpace';
 import { addIllustratedPage } from './illustrated';
 import { GeometricLayoutTemplate, PaperThemeId, SystemPresetInfo } from '../../types/sheet';
 import { createSwadeDocument } from './swade';
@@ -74,7 +76,7 @@ const basePresets: SystemPresetInfo[] = [
     description:
       'Ficha para T20 com 6 atributos, PV/PM/Defesa, bloco estruturado de Magias e Poderes, perícias e controle de carga/espaços.',
     accentColor: '#B43E2B',
-    highlights: ['PV & PM', 'Poderes & Magias', 'Carga & Espaços', 'Escudo Heráldico'],
+    highlights: ['PV & PM', 'Poderes & Magias', 'Carga & Espaços', 'Defesa'],
     createDocument: createTormenta20Document,
   },
   {
@@ -105,7 +107,7 @@ const basePresets: SystemPresetInfo[] = [
     shortName: 'Vampiro / Storyteller',
     edition: 'V5',
     description:
-      'Atributos em bolinhas (1–5), Vitalidade, Força de Vontade, Humanidade, Fome, Disciplinas e selo circular em tema Obsidiana.',
+      'Atributos em bolinhas (1–5), Vitalidade, Força de Vontade, Humanidade, Fome, Disciplinas e espaço para a crônica em tema Obsidiana.',
     accentColor: '#DC2626',
     highlights: ['Bolinhas 1–5', 'Fome & Humanidade', 'Disciplinas', 'Tema Obsidiana'],
     createDocument: createVampireStorytellerDocument,
@@ -138,9 +140,9 @@ const basePresets: SystemPresetInfo[] = [
     shortName: 'Blades',
     edition: 'Forged in the Dark',
     description:
-      'Playbook com 12 Ações em pontos (0–4), Estresse (9), Trauma (4), Dano e 3 Relógios de Progresso circulares interativos.',
+      'Playbook com 12 ações, estresse, trauma, dano e carga.',
     accentColor: '#D97706',
-    highlights: ['12 Ações (Pontos)', 'Estresse & Trauma', 'Relógios Circulares', 'Dano & Carga'],
+    highlights: ['12 Ações (Pontos)', 'Estresse & Trauma', 'Dano & Carga'],
     createDocument: createBladesDocument,
   },
   {
@@ -160,9 +162,9 @@ const basePresets: SystemPresetInfo[] = [
     shortName: 'A3 Panorâmica',
     edition: 'A3 (420×297 mm)',
     description:
-      'Folha gigante A3 horizontal para campanha aberta com 3 colunas, mapa tático desenhável, munição/carga e 3 relógios/selos.',
+      'Folha gigante A3 horizontal para campanha aberta com 3 colunas, mapa tático desenhável, munição/carga e um diário de bordo.',
     accentColor: '#1E3A5F',
-    highlights: ['A3 Paisagem', 'Mapa Tático', '2 Colunas Perícias', '3 Círculos Base'],
+    highlights: ['A3 Paisagem', 'Mapa Tático', '2 Colunas Perícias'],
     createDocument: createA3PanoramaDocument,
   },
   {
@@ -171,9 +173,9 @@ const basePresets: SystemPresetInfo[] = [
     shortName: 'Livre',
     edition: 'Modular',
     description:
-      'Comece com uma coluna à esquerda, quadrado à direita, área de desenho e 3 círculos embaixo para criar qualquer sistema próprio.',
+      'Comece com uma coluna à esquerda, um resumo à direita, área de anotações e retrato para criar seu sistema.',
     accentColor: '#57534E',
-    highlights: ['Coluna + Quadrado', '3 Círculos Base', 'Desenho Livre', '100% Customizável'],
+    highlights: ['Coluna + Quadrado', 'Notas livres', '100% Customizável'],
     createDocument: createCustomGeometricDocument,
   },
 ];
@@ -190,12 +192,37 @@ const extraPresets: [SystemPresetInfo['id'], string, string, () => ReturnType<Sy
   ['vehicle', 'Veículo', 'Modelo universal', () => createReusable('vehicle')],
 ];
 
-export const SYSTEM_PRESETS: SystemPresetInfo[] = [
+const presets: SystemPresetInfo[] = [
   ...basePresets,
   ...extraPresets.map(([id, name, edition, createDocument]) => ({
     id, name, shortName: name, edition, description: edition, accentColor: '#694437', highlights: [], createDocument,
   })),
-].map(preset => ({ ...preset, createDocument: () => addIllustratedPage(decorate(reviewPreset(preset.createDocument()))) }));
+];
+
+export const SYSTEM_PRESETS = presets.map(preset => ({
+  ...preset,
+  createDocument: () => addIllustratedPage(decorate(removeSheetExtras(reviewPreset(preset.createDocument())))),
+}));
+
+const originalExtras = new Map<string, SheetZone[]>();
+
+export function removeUnusedPresetExtras(doc: SheetDocument): SheetDocument {
+  if (!doc.pages.some(page => page.zones.some(isStandaloneExtra))) return doc;
+  let defaults = originalExtras.get(doc.systemId);
+  if (!defaults) {
+    defaults = presets.find(preset => preset.id === doc.systemId)?.createDocument().pages
+      .flatMap(page => page.zones.filter(isStandaloneExtra)) ?? [];
+    originalExtras.set(doc.systemId, defaults);
+  }
+  return removeSheetExtras(doc, zone => isStandaloneExtra(zone) && defaults.some(original => {
+    const widget = zone.widgets[0];
+    const reference = original.widgets[0];
+    if (zone.title !== original.title || widget.title !== reference.title) return false;
+    const data = reference.data;
+    return JSON.stringify(widget.data) === JSON.stringify(data) ||
+      (data.type === 'clock' && JSON.stringify(widget.data) === JSON.stringify({ ...data, filled: 0 }));
+  }));
+}
 
 export function buildGeometricLayoutTemplates(theme: PaperThemeId): GeometricLayoutTemplate[] {
   return [
