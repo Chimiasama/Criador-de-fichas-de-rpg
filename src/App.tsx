@@ -33,7 +33,7 @@ import { DiceTrayToast } from './components/studio/DiceTrayToast';
 import { LeftToolbox } from './components/studio/LeftToolbox';
 import { MultiAlignAction, RightInspector } from './components/studio/RightInspector';
 import { TemplateGalleryModal } from './components/studio/TemplateGalleryModal';
-import { SYSTEM_PRESETS, removeUnusedPresetExtras } from './data/presets';
+import { SYSTEM_PRESETS, updateSavedPreset } from './data/presets';
 import { applyLayoutVariantToPage } from './data/presets/layoutVariants';
 import { APP_THEMES, isDarkPaperTheme, makeZoneStyle, PAPER_THEMES } from './data/presets/themes';
 import {
@@ -118,9 +118,9 @@ function getInitialState(collection: Collection): { sheets: SheetDocument[]; act
     const activeSaved = collection.activeId;
     const match = saved.find((s) => s.id === activeSaved);
     return {
-      sheets: saved.map(removeUnusedPresetExtras),
+      sheets: saved.map(updateSavedPreset),
       activeId: match ? match.id : saved[0].id,
-      userTemplates: userTemplates.map(template => ({ ...template, document: removeUnusedPresetExtras(template.document) })),
+      userTemplates: userTemplates.map(template => ({ ...template, document: updateSavedPreset(template.document) })),
     };
   }
   const swade = sanitizeDoc(SYSTEM_PRESETS[0].createDocument());
@@ -1223,14 +1223,14 @@ export default function App({ collection }: { collection: Collection }) {
     if (!Array.isArray(backup.sheets) || backup.sheets.length === 0) return;
     setHistoryPast([]);
     setHistoryFuture([]);
-    const cleaned = backup.sheets.map(removeUnusedPresetExtras);
+    const cleaned = backup.sheets.map(updateSavedPreset);
     setSheets(cleaned);
     setActiveSheetId(cleaned[0].id);
     setActivePageIndex(0);
     setSelectedZoneIds([]);
     setSelectedWidgetId(null);
     if (Array.isArray(backup.userTemplates)) {
-      setUserTemplates(backup.userTemplates.map(template => ({ ...template, document: removeUnusedPresetExtras(template.document) })));
+      setUserTemplates(backup.userTemplates.map(template => ({ ...template, document: updateSavedPreset(template.document) })));
     }
   };
 
@@ -2404,7 +2404,7 @@ export default function App({ collection }: { collection: Collection }) {
         onExportFullBackup={() => exportFullBackupJson(sheets, userTemplates)}
         onImportJson={(imported) => {
           const cloned: SheetDocument = sanitizeDoc({
-            ...removeUnusedPresetExtras(imported),
+            ...updateSavedPreset(imported),
             id: uid('sheet'),
             updatedAt: Date.now(),
           });

@@ -1,5 +1,6 @@
 import type { SheetDocument, SheetZone } from '../../types/sheet';
 import { isStandaloneExtra, removeSheetExtras } from '../../utils/reclaimSheetSpace';
+import { applyReadablePresetLayout } from './readableLayout';
 import { addIllustratedPage } from './illustrated';
 import { GeometricLayoutTemplate, PaperThemeId, SystemPresetInfo } from '../../types/sheet';
 import { createSwadeDocument } from './swade';
@@ -199,12 +200,28 @@ const presets: SystemPresetInfo[] = [
   })),
 ];
 
+const createPreviousPreset = (preset: SystemPresetInfo) => removeSheetExtras(reviewPreset(preset.createDocument()));
+
 export const SYSTEM_PRESETS = presets.map(preset => ({
   ...preset,
-  createDocument: () => addIllustratedPage(decorate(removeSheetExtras(reviewPreset(preset.createDocument())))),
+  createDocument: () => addIllustratedPage(decorate(applyReadablePresetLayout(createPreviousPreset(preset)))),
 }));
 
+const previousLayouts = new Map<string, SheetDocument>();
+
 const originalExtras = new Map<string, SheetZone[]>();
+
+export function updateSavedPreset(doc: SheetDocument): SheetDocument {
+  const cleaned = removeUnusedPresetExtras(doc);
+  let previous = previousLayouts.get(doc.systemId);
+  if (!previous) {
+    const preset = presets.find(item => item.id === doc.systemId);
+    if (!preset) return cleaned;
+    previous = createPreviousPreset(preset);
+    previousLayouts.set(doc.systemId, previous);
+  }
+  return applyReadablePresetLayout(cleaned, previous);
+}
 
 export function removeUnusedPresetExtras(doc: SheetDocument): SheetDocument {
   if (!doc.pages.some(page => page.zones.some(isStandaloneExtra))) return doc;

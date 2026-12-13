@@ -459,6 +459,7 @@ export const ZoneContainer: React.FC<ZoneContainerProps> = ({
 
   return (
     <div
+      data-zone-id={zone.id}
       onClick={(e) => {
         if (isEditMode) {
           e.stopPropagation();

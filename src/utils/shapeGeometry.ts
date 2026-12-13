@@ -188,6 +188,6 @@ export function buildSvgZoneClipShape(zone: SheetZone): string {
 
 export function imageFrameHeight(zone: SheetZone, scale = 1): number {
   const insets = getShapeSafeInsets(zone);
-  const available = (zone.h - insets.top - insets.bottom) / scale - (zone.style.showHeader ? 26 : 0);
+  const available = (zone.h - insets.top - insets.bottom) / scale - (zone.style.showHeader ? 31 : 0);
   return Math.max(20, zone.widgets.length > 1 ? Math.min(available, 120) : available);
 }

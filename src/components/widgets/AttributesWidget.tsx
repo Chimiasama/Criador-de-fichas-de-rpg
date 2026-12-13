@@ -95,7 +95,7 @@ export const AttributesWidget: React.FC<AttributesWidgetProps> = ({
               key={item.id}
               data-attribute-card className={`group flex flex-wrap items-center justify-between gap-x-1.5 gap-y-0.5 py-0.5 px-1.5 rounded border ${borderCls}`}
             >
-              <div className={`min-w-0 grow shrink basis-[126px] flex gap-1 ${!isEditMode && appearance.attributeLabel === 'both' ? 'flex-col items-start' : 'items-center'}`}>
+              <div className={`min-w-0 grow shrink basis-[108px] flex gap-1 ${!isEditMode && appearance.attributeLabel === 'both' ? 'flex-col items-start' : 'items-center'}`}>
                 {(isEditMode || appearance.attributeLabel !== 'full') && (
                   <FitText
                     value={item.abbr}
