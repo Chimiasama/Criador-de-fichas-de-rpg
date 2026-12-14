@@ -1,0 +1,13 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24">
+  <title>Forja de Fichas RPG</title>
+  <defs><linearGradient id="base" x2="1" y2="1"><stop stop-color="#422A32"/><stop offset="1" stop-color="#1C202D"/></linearGradient></defs>
+  <rect width="24" height="24" rx="5.5" fill="url(#base)"/>
+  <rect x=".6" y=".6" width="22.8" height="22.8" rx="4.9" fill="none" stroke="#D69B70" stroke-opacity=".4" stroke-width=".35"/>
+  <path fill="#291922" d="M 9,5 L 15,4 L 19,8 L 19,18 L 8,18 L 8,7 Z"/>
+  <path fill="#FFEBCD" d="M 8,5 L 9,4 L 15,4 L 19,8 L 19,15 L 8,15 Z"/>
+  <path fill="#DAA462" d="M 15,4 L 19,8 L 16,8 L 15,7 Z"/>
+  <path fill="#A66543" d="M 10,9 L 15,9 L 15,10.2 L 10,10.2 Z M 10,11.4 L 16.5,11.4 L 16.5,12.6 L 10,12.6 Z"/>
+  <path fill="#F49C5A" d="M 3,13.7 L 21,13.7 C 20.4,16.1 17.2,17.2 14.5,17.3 L 14.5,19 L 17.5,20.4 L 17.5,21.4 L 7.6,21.4 L 7.6,20.4 L 10.5,19 L 10.5,17.2 L 7.7,17.2 C 5.5,17.2 3.9,15.6 3,13.7 Z"/>
+  <path fill="#FFCA87" d="M 3,13.7 L 21,13.7 C 20.8,14.4 20.55,14.75 20.1,15 L 3.8,15 Z"/>
+  <path fill="#C05E3F" d="M 7.6,20.4 L 17.5,20.4 L 17.5,21.4 L 7.6,21.4 Z"/>
+</svg>

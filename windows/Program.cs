@@ -8,9 +8,10 @@ internal static class Program
     {
         ApplicationConfiguration.Initialize();
         bool smoke = args.Contains("--test");
+        using var appIcon = Icon.ExtractAssociatedIcon(Application.ExecutablePath);
         using var window = new Form {
             Text = "Forja de Fichas", WindowState = FormWindowState.Maximized,
-            MinimumSize = new Size(800, 600)
+            MinimumSize = new Size(800, 600), Icon = appIcon
         };
         var browser = new WebView2 { Dock = DockStyle.Fill };
         window.Controls.Add(browser);
