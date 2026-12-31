@@ -6,7 +6,25 @@ import { DiceRollResult } from '../../utils/dice';
 import { getDocumentCanvasGeometry } from '../../utils/paper';
 import { PageFrameOverlay } from './PageFrameOverlay';
 import { attributeValues } from "../../utils/derivedValue";
+import { ArtworkOverlayLayer } from './ArtworkOverlayLayer';
 import { SnapGuides, ZoneContainer } from './ZoneContainer';
+import type { PageArtwork } from '../../types/sheet';
+
+export interface SheetLayerState {
+  backgroundVisible: boolean;
+  frameVisible: boolean;
+  zonesVisible: boolean;
+  stampsVisible: boolean;
+  stampsLocked: boolean;
+}
+
+export const DEFAULT_LAYER_STATE: SheetLayerState = {
+  backgroundVisible: true,
+  frameVisible: true,
+  zonesVisible: true,
+  stampsVisible: true,
+  stampsLocked: true,
+};
 
 interface SheetCanvasProps {
   doc: SheetDocument;
@@ -28,6 +46,8 @@ interface SheetCanvasProps {
   onDeleteZone: (zoneId: string) => void;
   onRequestAddWidget: (zoneId: string) => void;
   onRoll?: (res: DiceRollResult) => void;
+  layerState?: SheetLayerState;
+  onUpdateArtwork?: (id: string, patch: Partial<PageArtwork>) => void;
 }
 
 export const SheetCanvas: React.FC<SheetCanvasProps> = ({
@@ -50,8 +70,11 @@ export const SheetCanvas: React.FC<SheetCanvasProps> = ({
   onDeleteZone,
   onRequestAddWidget,
   onRoll,
+  layerState = DEFAULT_LAYER_STATE,
+  onUpdateArtwork,
 }) => {
   const [guides, setGuides] = useState<SnapGuides>({ x: [], y: [] });
+  const [selectedArtworkId, setSelectedArtworkId] = useState<string | null>(null);
   const [groupDragDelta, setGroupDragDelta] = useState<{
     zoneId: string;
     dx: number;
@@ -112,16 +135,18 @@ export const SheetCanvas: React.FC<SheetCanvasProps> = ({
           isPrintMode || !isEditMode ? 'overflow-hidden' : 'overflow-visible'
         } ${isPrintMode ? '' : 'border shadow-[0_14px_40px_rgba(24,24,27,0.12)]'}`}
       >
-        <PageFrameOverlay
-          frame={pageFrame}
-          width={geom.logicalW}
-          height={geom.logicalH}
-          borderColor={inkSaverActive ? '#27272A' : theme.defaultZoneBorder}
-          accentColor={inkSaverActive ? '#7F1D1D' : theme.accent}
-        />
+        {layerState.frameVisible && (
+          <PageFrameOverlay
+            frame={pageFrame}
+            width={geom.logicalW}
+            height={geom.logicalH}
+            borderColor={inkSaverActive ? '#27272A' : theme.defaultZoneBorder}
+            accentColor={inkSaverActive ? '#7F1D1D' : theme.accent}
+          />
+        )}
 
-        {artworkLayer('background')}
-        {page.zones.map((rawZone) => {
+        {layerState.backgroundVisible && artworkLayer('background')}
+        {layerState.zonesVisible && page.zones.map((rawZone) => {
           const zone: SheetZone =
             inkSaverActive && rawTheme.isDark
               ? {
@@ -185,7 +210,29 @@ export const SheetCanvas: React.FC<SheetCanvasProps> = ({
             />
           );
         })}
-        {artworkLayer('foreground')}
+        {layerState.stampsVisible && artworkLayer('foreground')}
+        {isEditMode && !isPrintMode && onUpdateArtwork && layerState.stampsVisible && (
+          <ArtworkOverlayLayer
+            artwork={artwork}
+            layer="foreground"
+            scale={effectiveScale}
+            pageWidth={geom.logicalW}
+            pageHeight={geom.logicalH}
+            interactive={true}
+            locked={layerState.stampsLocked}
+            selectedArtworkId={selectedArtworkId}
+            onSelectArtwork={(id) => {
+              setSelectedArtworkId(id);
+              if (id) {
+                onSelectZone(null);
+                onSelectWidget(null);
+              }
+            }}
+            onUpdateArtwork={onUpdateArtwork}
+            onBeginTransform={onBeginTransform}
+            onEndTransform={onEndTransform}
+          />
+        )}
 
         {/* Magnetic Smart Alignment Guides (Edit Mode only) */}
         {isEditMode &&

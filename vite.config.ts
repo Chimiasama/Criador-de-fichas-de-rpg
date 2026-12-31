@@ -3,12 +3,38 @@ import react from '@vitejs/plugin-react';
 import fs from 'fs';
 import path from 'path';
 import {defineConfig} from 'vite';
+import {VitePWA} from 'vite-plugin-pwa';
 
 export default defineConfig(() => {
   return {
     plugins: [
       react(),
       tailwindcss(),
+      VitePWA({
+        registerType: 'autoUpdate',
+        includeAssets: ['forja-icon.svg'],
+        manifest: {
+          name: 'Forja de Fichas RPG',
+          short_name: 'Forja RPG',
+          description: 'Estúdio offline e modular para criar, editar e exportar fichas de RPG em PDF.',
+          lang: 'pt-BR',
+          theme_color: '#1C1917',
+          background_color: '#EDEAE2',
+          display: 'standalone',
+          icons: [
+            {
+              src: 'forja-icon.svg',
+              sizes: 'any',
+              type: 'image/svg+xml',
+              purpose: 'any maskable',
+            },
+          ],
+        },
+        workbox: {
+          globPatterns: ['**/*.{js,css,html,svg,png,jpg,jpeg,webp,woff,woff2}'],
+          maximumFileSizeToCacheInBytes: 5 * 1024 * 1024,
+        },
+      }),
       // Copies src/assets into dist/ so root-relative URLs like
       // "/src/assets/images/..." (e.g. generate_image output) still resolve
       // in production builds. Do not remove.

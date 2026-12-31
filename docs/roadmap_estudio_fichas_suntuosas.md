@@ -548,61 +548,39 @@ Todas devem ser carregadas localmente (`@fontsource` ou `.woff2` para tela + `.t
 
 ---
 
-## 7. Plano de Execução em Ondas Incrementais
+## 7. Plano de Execução Incremental (Estratégia em 4 Lotes com Adaptador)
 
-Cada onda entrega valor utilizável, mantém o app verde (`typecheck` + testes + `build`) e pode ser lançada separadamente.
+> **Ajuste prático de arquitetura:** em vez de reescrever todos os 23 presets (`~4.500` linhas) e testes Playwright de uma vez para um novo schema `mm` antes de colher resultados, o projeto mantém temporariamente a grade lógica `794×1123` e usa um **adaptador puro (`src/core/units.ts`)** para converter `px ↔ mm ↔ pt` na exportação PDF vetorial e nos novos recursos. Cada lote entrega valor utilizável e mantém `typecheck` + testes + `build` verdes.
 
-### Onda 0 — Higiene, Base Offline & Qualidade Estática
-- [ ] Limpar dependências mortas em `package.json` (`@google/genai`, `express`, `dotenv`, `motion`).
-- [ ] Remover screenshots órfãos em `public/assets/aistudio/` (~1 MB).
-- [ ] Uniformizar identidade (`Forja de Fichas RPG`) em `package.json` e criar `README.md` na raiz.
-- [ ] Arquivar/atualizar `docs/DOCUMENTACAO_TECNICA.md`, `docs/PLANO_DE_IMPLANTACAO.md` e `docs/ROADMAP.md` (apontando para este documento mestre).
-- [ ] Ativar `strict: true` no `tsconfig.json` (incrementalmente se necessário), adicionar **Vitest** e **ESLint/Biome**, e ativar CI automático em `push`/`PR`.
-- [ ] Corrigir bugs rápidos já conhecidos: `useMemo` do `TemplateGalleryModal` rodando fechado, `Escape` fechando modais/drawers, 2 blocos faltantes no modal rápido `+ Bloco`.
-- [ ] Embarcar fontes locais iniciais (`@fontsource` com `latin-ext`) e adicionar **PWA** (`vite-plugin-pwa` com `webp,woff,woff2` no precache).
+### Lote 1 — Base limpa, offline real e fluida no celular *(em execução)*
+- [x] Remover screenshots órfãos em `public/assets/aistudio/` (~1 MB).
+- [x] Limpar dependências mortas em `package.json` (`@google/genai`, `express`, `dotenv`, `motion`).
+- [x] Uniformizar `name` em `package.json` para `forja-de-fichas-rpg` e adicionar script `test:unit` (Vitest).
+- [x] Corrigir bugs rápidos: `useMemo` do `TemplateGalleryModal` somente quando aberto, `Escape` fechando modais/drawers, blocos `header` e `derived` no modal rápido `+ Bloco`.
+- [x] Embarcar fontes locais PT-BR (`@fontsource`: `Cinzel`, `Fraunces`, `Plus Jakarta Sans`, `Outfit`, `JetBrains Mono`) removendo o CDN do Google Fonts.
+- [x] Adicionar suporte **PWA offline** (`vite-plugin-pwa` com `webp,woff,woff2,svg,png,jpg` no precache).
+- [x] Debounce de `350 ms` no `saveCollection` do IndexedDB com flush imediato em `beforeunload`/`visibilitychange`.
+- [x] Criar `src/core/units.ts` (`px794 ↔ mm ↔ pt`, incluindo **Carta / US Letter**) com testes Vitest.
 
-### Onda 1 — Fundação de Canvas, Camadas, Coordenadas `mm/pt` & Persistência v2
-- [ ] Criar `src/core/units.ts` (`mm`, `pt`, `px`, `a5/a4/letter/a3`).
-- [ ] Definir `SheetDocumentV2` (`schemaVersion: 2`) e migração pura `migrateV1ToV2` com validação declarativa completa de importação.
-- [ ] Migrar IndexedDB para `forja-de-fichas-v2` com stores `documents`, `templates`, `assets` (`Blob` + hash SHA-256), `packs`, `meta` + **debounce de 350 ms** e limpeza de órfãos.
-- [ ] Trocar Undo/Redo de 35 cópias completas por patches reversíveis (sem duplicar blobs).
-- [ ] Implementar a pilha fixa de **5 camadas** (`L0`–`L4`), painel completo de camadas (mostrar/ocultar, travar, opacidade, reordenar, enviar para trás/frente/topo/fundo).
-- [ ] Remover CSS `zoom` e `field-sizing: content`; adicionar 8 alças de resize + snap em ambos os centros (`X` e `Y` da página) + snapping durante o arraste.
-- [ ] Fatiar gradualmente `App.tsx` e `RightInspector.tsx` em hooks/slices modulares (`store/` + `components/studio/`).
+### Lote 2 — PDF Vetorial (`jsPDF`) + Edição Direta de Arte + Camadas *(em execução)*
+- [x] Criar camada intermediária `SheetRenderIR` (`src/core/renderIr.ts`) + exportador **PDF vetorial nativo** (`src/core/exportPdf.ts` com `jsPDF`) usando coordenadas em `mm/pt`, texto vetorial PT-BR, deduplicação de imagens/fundos por alias e perfis `fidelity`, `ink_saver` e `blank_pencil`.
+- [x] Exportação **`.zip`** (`fflate`) para múltiplas páginas em lote (SVG/PNG).
+- [x] **Edição direta de `PageArtwork` (carimbos/figurinhas) no `SheetCanvas`**: arrastar, redimensionar, selecionar e travar diretamente na folha, respeitando visibilidade/trava das camadas.
+- [x] Painel/controles de camadas (`L0` papel/fundo, `L1` moldura, `L2` blocos, `L3` carimbos/arte frontal) sem quebrar `zIndex` atual.
+- [ ] Produzir/integrar o primeiro lote de 5 kits de arte em aquarela (`assets/kits/<id>/` com `corner-*.webp` RGBA) mantendo os SVGs de `ornamentsSvg.ts` como fallback.
 
-### Onda 2 — Zonas, Tabelas & Fluxo Word Multipágina
-- [ ] Adicionar suporte a **Carta (US Letter)** e **margens configuráveis** (incluindo visualização da área segura de impressão).
-- [ ] **Cabeçalho e rodapé automáticos** com tokens dinâmicos (`{nome}`, `{sistema}`, `{pagina}`, `{totalPaginas}`, `{data}`).
-- [ ] Modo **`word-flow`** por página (blocos `canGrow`, `keepTogether` e quebra automática para nova página com `backgroundContinuationHash`).
-- [ ] Aprimorar zonas/widgets: texto rico leve, listas repetíveis (`repeater`) reordenáveis, marcadores/bolinhas e caixas com `stepLabels`, tabela com cabeçalho fixo e **rodapé de auto-soma no modelo de dados**.
-- [ ] Sinalização visual clara quando um bloco fixo estiver com texto cortado (*overflow indicator* no `L4`, nunca escondido em `overflow-y-auto` silencioso).
+### Lote 3 — Motor de Fórmulas Seguro (Lado Excel) & Armazenamento v2
+- [x] Evoluir `src/utils/derivedValue.ts` com **parser AST seguro (`src/core/formula/`)** (zero `eval`), funções PT-BR/EN (`SOMA`, `MIN`, `MAX`, `MEDIA`, `PISO`, `TETO`, `ARRED`, `ABS`, `CLAMP`, `SE`, `MOD_D20`, `SINAL`), dados SWADE (`d4`–`d12+2`) e **detecção de ciclo (`#CICLO`)**, mantendo 100% de compatibilidade com `=SIGLA±N`.
+- [ ] Criar **Construtor Visual de Fórmulas** para leigos (chips clicáveis, receitas em 1 clique, prévia ao vivo) e Formatação Condicional declarativa.
+- [ ] Migrar IndexedDB para `forja-de-fichas-v2` com stores separados (`documents`, `templates`, `assets` `Blob` + SHA-256, `meta`) e Undo/Redo por patches leves (100+ passos sem duplicar Base64).
 
-### Onda 3 — Motor de Fórmulas & Formatação Condicional (Lado Excel)
-- [ ] Implementar tokenizer + parser AST seguro (`src/core/formula/`), funções PT-BR/EN e suporte a dados SWADE (`d4`–`d12+2`).
-- [ ] Implementar grafo DAG com **detecção de referência circular** e recálculo incremental.
-- [ ] Implementar **Formatação Condicional** declarativa (cor, fundo, borda, negrito, badge).
-- [ ] Criar **Construtor Visual de Fórmulas** para leigos (chips clicáveis, receitas em 1 clique, prévia ao vivo, sobrescrita manual opcional).
-- [ ] Migrar os auto-cálculos hard-coded de `App.tsx` (SWADE, D&D 3.5/5e/2024, Tormenta20, PF2e, CoC 7e) para fórmulas explícitas nos presets.
+### Lote 4 — Fluxo Word, Desenho Livre na Página, `.forjatpl` & Mobile Pro
+- [ ] Suporte nativo a **Carta (US Letter)** no seletor de papel + margens configuráveis + cabeçalho/rodapé automático (`{nome}`, `{sistema}`, `{pagina}`, `{totalPaginas}`).
+- [ ] Modo `word-flow` (`canGrow`, `keepTogether`, paginação automática com fundo de continuação) e indicador visual de estouro de texto em blocos fixos.
+- [ ] **Camada de desenho livre vetorial** sobre a página inteira e empacotamento **`.forjatpl`** (template + assets deduplicados + thumbnail).
+- [ ] Remover CSS `zoom` e `field-sizing: content`; adicionar `pinch-to-zoom`, pan com 2 dedos e *bottom sheets* recolhíveis no celular.
+- [ ] Acessibilidade (*fonte de leitura fácil*, alto contraste, redução de movimento), atalhos `Ctrl+K` / `Ctrl+G`, réguas `mm/cm`, `strict: true` no `tsconfig.json` e CI automático.
 
-### Onda 4 — Estúdio Visual (Estampas, Figurinhas, Beiradas & Desenho Livre)
-- [ ] Arraste, escala, rotação, espelhamento X/Y e opacidade de **figurinhas/adesivos e estampas diretamente no canvas** (com cadeado e camadas).
-- [ ] Sistema de **beiradas/molduras 9-slice** (`TL/TR/BL/BR` + `edge-h`/`edge-v` repetíveis) e suporte aos kits em `assets/kits/<id>/`.
-- [ ] **Camada de desenho livre vetorial** (`FreehandStrokeV2`) sobre a página inteira (caneta, marca-texto, borracha, pressão quando disponível, suavização Bézier).
-- [ ] **Upload de arte do usuário** com compressão/redimensionamento automático (WebP/JPEG), preservação de alfa em stickers e painel de uso de espaço.
-- [ ] Produzir/integrar o **primeiro lote de 5 kits completos** (ex.: *Padrão Limpo*, *Floresta Élfica* — validado com o `Forja-2024`, *Pergaminho Medieval*, *Horror Gótico*, *Sci-Fi Blueprint*), expandindo depois para os demais presets da seção 5.5.
-
-### Onda 5 — Exportação PDF Híbrida Fiel & Biblioteca de Templates
-- [ ] Criar camada intermediária **`SheetRenderIR`** unificando PDF (`jsPDF`), SVG e PNG 2×/3× (zero divergência!).
-- [ ] Embutir **fontes locais `.ttf` com suporte PT-BR completo** no `jsPDF` (subset sob demanda) + fallback `pdfSafe` WinAnsi.
-- [ ] Implementar deduplicação de fundos/stickers por alias no `jsPDF` (padrão `'forja-theme-bg'`), proteção legível do rodapé sobre arte e perfis de saída (`fidelity`, `ink_saver`, `blank_pencil`, `paper_override`).
-- [ ] Empacotamento **`.zip`** (`fflate`) para exportação de múltiplas páginas PNG/SVG e pacote **`.forjatpl`** (template + assets deduplicados + thumbnail + meta).
-- [ ] Melhorar prévias da galeria de templates com miniaturas fiéis (formas reais, cores, selo de tema).
-
-### Onda 6 — Polimento Mobile-First & Desktop Pro
-- [ ] Implementar `pinch-to-zoom`, pan com 2 dedos, rotação touch e **bottom sheets** recolhíveis no celular (`< 1024 px`).
-- [ ] Adicionar réguas `mm/cm`, paleta rápida `Ctrl+K`, agrupamento (`Ctrl+G`) e guias de sangria/corte no PC.
-- [ ] Toggle de **acessibilidade** (*fonte de leitura fácil*, escala de UI, alto contraste, redução de movimento — espelhando os `data-a11y-*` do `Forja-2024`).
-- [ ] Auditoria de performance em celular básico (abertura, digitação, drag de sticker com 5+ imagens, export PDF de 4 páginas) e testes de fumaça nos wrappers Android/Windows.
 
 ---
 

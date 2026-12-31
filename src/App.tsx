@@ -3,6 +3,7 @@ import { PageArtworkPanel } from './components/studio/PageArtworkPanel';
 import { clearCharacterData } from './utils/clearSheet';
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
+  Archive,
   ChevronLeft,
   ChevronRight,
   Copy,
@@ -11,9 +12,12 @@ import {
   Eraser,
   Eye,
   FileCode2,
+  FileDown,
   FileImage,
   FolderOpen,
+  Layers,
   LayoutGrid,
+  Lock,
   Maximize2,
   Palette,
   PanelLeft,
@@ -24,11 +28,14 @@ import {
   Redo2,
   Trash2,
   Undo2,
+  Unlock,
   X,
   ZoomIn,
   ZoomOut,
 } from 'lucide-react';
-import { SheetCanvas } from './components/canvas/SheetCanvas';
+import { DEFAULT_LAYER_STATE, SheetCanvas, SheetLayerState } from './components/canvas/SheetCanvas';
+import { exportSheetVectorPdf } from './core/exportPdf';
+import { exportAllPagesAsSvgZip } from './core/exportZip';
 import { DiceTrayToast } from './components/studio/DiceTrayToast';
 import { LeftToolbox } from './components/studio/LeftToolbox';
 import { MultiAlignAction, RightInspector } from './components/studio/RightInspector';
@@ -163,6 +170,8 @@ export default function App({ collection }: { collection: Collection }) {
   const [galleryOpen, setGalleryOpen] = useState(collection.sheets.length === 0);
   const [printPreview, setPrintPreview] = useState(false);
   const [artworkOpen, setArtworkOpen] = useState(false);
+  const [layersOpen, setLayersOpen] = useState(false);
+  const [layerState, setLayerState] = useState<SheetLayerState>(DEFAULT_LAYER_STATE);
   const snapshot = useMemo(() => ({ sheets, userTemplates, activeId: activeSheetId }), [sheets, userTemplates, activeSheetId]);
   const [saveResult, setSaveResult] = useState<{ snapshot: Collection; status: 'saved' | 'error' }>();
   const saveStatus = saveResult?.snapshot === snapshot ? saveResult.status : 'saving';
@@ -263,14 +272,44 @@ export default function App({ collection }: { collection: Collection }) {
     return { swadePenalty: wounds + fatigue, benniesAvailable: bennies };
   }, [activeDoc]);
 
+  const latestSnapshotRef = useRef<Collection>(snapshot);
+  latestSnapshotRef.current = snapshot;
+  const lastCommittedSnapshotRef = useRef<Collection | null>(null);
+
   useEffect(() => {
     let current = true;
-    saveCollection(snapshot).then(
-      () => { if (current) setSaveResult({ snapshot, status: 'saved' }); },
-      () => { if (current) setSaveResult({ snapshot, status: 'error' }); }
-    );
-    return () => { current = false; };
+    const timer = window.setTimeout(() => {
+      const target = latestSnapshotRef.current;
+      lastCommittedSnapshotRef.current = target;
+      saveCollection(target).then(
+        () => { if (current) setSaveResult({ snapshot: target, status: 'saved' }); },
+        () => { if (current) setSaveResult({ snapshot: target, status: 'error' }); }
+      );
+    }, 350);
+    return () => {
+      current = false;
+      window.clearTimeout(timer);
+    };
   }, [snapshot]);
+
+  useEffect(() => {
+    const flushSave = () => {
+      const target = latestSnapshotRef.current;
+      if (lastCommittedSnapshotRef.current !== target) {
+        lastCommittedSnapshotRef.current = target;
+        void saveCollection(target);
+      }
+    };
+    const onVisibilityChange = () => {
+      if (document.visibilityState === 'hidden') flushSave();
+    };
+    window.addEventListener('beforeunload', flushSave);
+    document.addEventListener('visibilitychange', onVisibilityChange);
+    return () => {
+      window.removeEventListener('beforeunload', flushSave);
+      document.removeEventListener('visibilitychange', onVisibilityChange);
+    };
+  }, []);
 
   useEffect(() => {
     saveAppTheme(appTheme);
@@ -358,6 +397,17 @@ export default function App({ collection }: { collection: Collection }) {
   // Keyboard shortcuts: Undo/Redo, Copy/Paste Zones, Duplicate, Delete, Arrow Nudge
   useEffect(() => {
     const onKeyDown = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') {
+        if (quickAddZoneId) { setQuickAddZoneId(null); return; }
+        if (appThemeMenuOpen) { setAppThemeMenuOpen(false); return; }
+        if (layersOpen) { setLayersOpen(false); return; }
+        if (artworkOpen) { setArtworkOpen(false); return; }
+        if (printPreview) { setPrintPreview(false); return; }
+        if (galleryOpen) { setGalleryOpen(false); return; }
+        if (mobileLeftOpen) { setMobileLeftOpen(false); return; }
+        if (mobileRightOpen) { setMobileRightOpen(false); return; }
+      }
+
       const target = e.target as HTMLElement | null;
       const tag = target?.tagName;
       if (tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'SELECT' || target?.isContentEditable) {
@@ -465,12 +515,20 @@ export default function App({ collection }: { collection: Collection }) {
     activeGeom.logicalH,
     activeGeom.logicalW,
     activePage.zones,
+    appThemeMenuOpen,
+    artworkOpen,
     copiedZones,
+    galleryOpen,
     handleDeleteSelectedZones,
     handleDuplicateSelectedZones,
     handleRedo,
     handleUndo,
+    layersOpen,
+    mobileLeftOpen,
+    mobileRightOpen,
     mode,
+    printPreview,
+    quickAddZoneId,
     selectedZoneIds,
     updateActivePage,
   ]);
@@ -1589,19 +1647,30 @@ export default function App({ collection }: { collection: Collection }) {
               <button type="button" className="block w-full text-left px-2 py-1"
                 onClick={() => exportPageAsSvg(activeDoc, activePage, blankPrint, '', inkSaverPrint)}>Vetor SVG</button>
               <button type="button" className="block w-full text-left px-2 py-1"
+                onClick={() => exportSheetVectorPdf(activeDoc, { blankFields: blankPrint, inkSaver: inkSaverPrint })}>PDF Vetorial</button>
+              <button type="button" className="block w-full text-left px-2 py-1"
                 onClick={() => exportSheetAsJson(activeDoc)}>Ficha JSON</button>
             </div>
           </details>
 
           <button type="button" className="rounded border px-2 py-2 text-xs"
-            onClick={() => setPrintPreview(true)}>Prévia de impressão</button>
+            onClick={() => setPrintPreview(true)}>Prévia</button>
+          <button
+            type="button"
+            onClick={() => exportSheetVectorPdf(activeDoc, { blankFields: blankPrint, inkSaver: inkSaverPrint })}
+            className="hidden sm:flex items-center gap-1 px-2.5 py-2 rounded-lg border studio-surface hover:ring-1 hover:ring-[var(--app-accent)] text-xs font-semibold transition-colors whitespace-nowrap shrink-0"
+            title="Gerar PDF vetorial offline (texto e formas nítidos, coordenadas exatas em mm/pt)"
+          >
+            <FileDown className="w-3.5 h-3.5 studio-accent-text" />
+            <span>PDF Vetorial</span>
+          </button>
           <button
             type="button"
             onClick={printSheet}
             className="flex items-center gap-1.5 px-3 sm:px-4 py-2 rounded-lg studio-accent-btn hover:opacity-90 text-xs font-semibold transition-opacity whitespace-nowrap shrink-0"
           >
             <Printer className="w-3.5 h-3.5" />
-            <span>Imprimir / PDF</span>
+            <span>Imprimir</span>
           </button>
         </div>
       </header>
@@ -1611,9 +1680,19 @@ export default function App({ collection }: { collection: Collection }) {
       </div>
 
       {mode === 'edit' && (
-        <div className="relative z-30 no-print px-3 py-1 studio-surface">
+        <div className="relative z-30 no-print px-3 py-1 studio-surface flex flex-wrap items-center gap-3">
           <button type="button" className="text-xs underline" aria-expanded={artworkOpen}
-            onClick={() => setArtworkOpen(open => !open)}>Inserir imagem</button>
+            onClick={() => { setLayersOpen(false); setArtworkOpen(open => !open); }}>Inserir imagem</button>
+          <button type="button" className="inline-flex items-center gap-1 text-xs underline" aria-expanded={layersOpen}
+            onClick={() => { setArtworkOpen(false); setLayersOpen(open => !open); }}>
+            <Layers className="w-3.5 h-3.5" />
+            Camadas
+          </button>
+          {!layerState.stampsLocked && (
+            <span className="text-[11px] font-medium text-amber-700">
+              Carimbos destravados: arraste e redimensione direto na folha
+            </span>
+          )}
           {artworkOpen && <div className="absolute inset-x-2 top-full z-30">
             <PageArtworkPanel key={activePage.id} artwork={activePage.artwork ?? []}
               pageWidth={activeGeom.logicalW} pageHeight={activeGeom.logicalH}
@@ -1637,6 +1716,62 @@ export default function App({ collection }: { collection: Collection }) {
               }, true)}
               onClose={() => setArtworkOpen(false)} />
           </div>}
+          {layersOpen && (
+            <section
+              aria-label="Camadas da página"
+              className="absolute left-3 top-full mt-1 z-30 w-64 studio-panel border rounded-lg shadow-xl p-2.5 space-y-1.5 text-xs"
+            >
+              <div className="flex items-center justify-between pb-1 border-b studio-border">
+                <span className="font-bold">Camadas da Folha</span>
+                <button type="button" onClick={() => setLayersOpen(false)} className="studio-muted hover:opacity-100">
+                  <X className="w-3.5 h-3.5" />
+                </button>
+              </div>
+              <label className="flex items-center justify-between py-0.5 cursor-pointer">
+                <span>L0 · Fundo & Marcas d’água</span>
+                <input
+                  type="checkbox"
+                  checked={layerState.backgroundVisible}
+                  onChange={(e) => setLayerState((s) => ({ ...s, backgroundVisible: e.target.checked }))}
+                />
+              </label>
+              <label className="flex items-center justify-between py-0.5 cursor-pointer">
+                <span>L1 · Moldura da Página</span>
+                <input
+                  type="checkbox"
+                  checked={layerState.frameVisible}
+                  onChange={(e) => setLayerState((s) => ({ ...s, frameVisible: e.target.checked }))}
+                />
+              </label>
+              <label className="flex items-center justify-between py-0.5 cursor-pointer">
+                <span>L2 · Zonas & Campos</span>
+                <input
+                  type="checkbox"
+                  checked={layerState.zonesVisible}
+                  onChange={(e) => setLayerState((s) => ({ ...s, zonesVisible: e.target.checked }))}
+                />
+              </label>
+              <div className="flex items-center justify-between py-0.5 gap-2">
+                <label className="flex items-center gap-1.5 cursor-pointer">
+                  <input
+                    type="checkbox"
+                    checked={layerState.stampsVisible}
+                    onChange={(e) => setLayerState((s) => ({ ...s, stampsVisible: e.target.checked }))}
+                  />
+                  <span>L3 · Carimbos / Arte</span>
+                </label>
+                <button
+                  type="button"
+                  onClick={() => setLayerState((s) => ({ ...s, stampsLocked: !s.stampsLocked }))}
+                  className="inline-flex items-center gap-1 px-1.5 py-0.5 rounded border studio-surface"
+                  title={layerState.stampsLocked ? 'Destravar carimbos para mover na folha' : 'Travar carimbos para clicar nos campos por baixo'}
+                >
+                  {layerState.stampsLocked ? <Lock className="w-3 h-3" /> : <Unlock className="w-3 h-3 text-amber-600" />}
+                  <span>{layerState.stampsLocked ? 'Travada' : 'Livre'}</span>
+                </button>
+              </div>
+            </section>
+          )}
         </div>
       )}
 
@@ -1852,15 +1987,26 @@ export default function App({ collection }: { collection: Collection }) {
             Página
           </button>
           {activeDoc.pages.length > 1 && (
-            <button
-              type="button"
-              onClick={() => exportAllPagesAsPng(activeDoc, blankPrint, inkSaverPrint)}
-              className="hidden sm:flex items-center gap-1 px-2 py-1 rounded-md text-[11px] font-medium studio-muted hover:opacity-100 whitespace-nowrap shrink-0"
-              title="Baixar todas as páginas desta ficha em PNG (offline)"
-            >
-              <FileImage className="w-3 h-3" />
-              Todas
-            </button>
+            <>
+              <button
+                type="button"
+                onClick={() => exportAllPagesAsPng(activeDoc, blankPrint, inkSaverPrint)}
+                className="hidden sm:flex items-center gap-1 px-2 py-1 rounded-md text-[11px] font-medium studio-muted hover:opacity-100 whitespace-nowrap shrink-0"
+                title="Baixar todas as páginas desta ficha em PNG (offline)"
+              >
+                <FileImage className="w-3 h-3" />
+                Todas PNG
+              </button>
+              <button
+                type="button"
+                onClick={() => exportAllPagesAsSvgZip(activeDoc, blankPrint, inkSaverPrint)}
+                className="hidden md:flex items-center gap-1 px-2 py-1 rounded-md text-[11px] font-medium studio-muted hover:opacity-100 whitespace-nowrap shrink-0"
+                title="Baixar todas as páginas em um único pacote .ZIP de SVGs"
+              >
+                <Archive className="w-3 h-3" />
+                ZIP SVG
+              </button>
+            </>
           )}
         </div>
 
@@ -1966,6 +2112,15 @@ export default function App({ collection }: { collection: Collection }) {
             onDeleteZone={handleDeleteZone}
             onRequestAddWidget={(zoneId) => setQuickAddZoneId(zoneId)}
             onRoll={setLastRoll}
+            layerState={layerState}
+            onUpdateArtwork={(id, patch) =>
+              updateActivePage((page) => ({
+                ...page,
+                artwork: page.artwork?.map((item) =>
+                  item.id === id ? { ...item, ...patch } : item
+                ),
+              }))
+            }
           />
         </main>
 
@@ -2243,6 +2398,28 @@ export default function App({ collection }: { collection: Collection }) {
             <div className="grid grid-cols-2 gap-2 max-h-[65vh] overflow-y-auto pr-1">
               {(
                 [
+                  {
+                    label: 'Cabeçalho / Identidade',
+                    title: 'Identidade',
+                    data: {
+                      type: 'header',
+                      fields: [
+                        { id: uid('hf'), label: 'Nome', value: '' },
+                        { id: uid('hf'), label: 'Conceito', value: '' },
+                      ],
+                    },
+                  },
+                  {
+                    label: 'Indicadores & Fórmulas',
+                    title: 'Indicadores',
+                    data: {
+                      type: 'derived',
+                      items: [
+                        { id: uid('dv'), label: 'Defesa', value: '=DES+10' },
+                        { id: uid('dv'), label: 'Iniciativa', value: '=DES' },
+                      ],
+                    },
+                  },
                   {
                     label: 'Texto Livre (Pautado)',
                     title: 'Notas',

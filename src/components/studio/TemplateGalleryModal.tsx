@@ -75,14 +75,17 @@ export const TemplateGalleryModal: React.FC<TemplateGalleryModalProps> = ({
   const [pendingBackup, setPendingBackup] = useState<FullBackupPayload | null>(null);
   const [keepValues, setKeepValues] = useState(false);
 
-  const previews = useMemo(() => SYSTEM_PRESETS.map(preset => {
-    const doc = preset.createDocument();
-    const geometry = getDocumentCanvasGeometry(doc);
-    const page = chosenLayout === 'classic_official'
-      ? doc.pages[0]
-      : applyLayoutVariantToPage(doc.pages[0], chosenLayout, geometry.logicalW, geometry.logicalH);
-    return { doc, geometry, page };
-  }), [chosenLayout]);
+  const previews = useMemo(() => {
+    if (!isOpen) return [];
+    return SYSTEM_PRESETS.map(preset => {
+      const doc = preset.createDocument();
+      const geometry = getDocumentCanvasGeometry(doc);
+      const page = chosenLayout === 'classic_official'
+        ? doc.pages[0]
+        : applyLayoutVariantToPage(doc.pages[0], chosenLayout, geometry.logicalW, geometry.logicalH);
+      return { doc, geometry, page };
+    });
+  }, [isOpen, chosenLayout]);
 
   if (!isOpen) return null;
 
