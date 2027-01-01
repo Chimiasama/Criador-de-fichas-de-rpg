@@ -13,7 +13,7 @@ jobs:
         with:
           node-version: 24
           cache: npm
-      - run: npm ci --legacy-peer-deps
+      - run: npm install --legacy-peer-deps --no-save --no-package-lock --no-audit --no-fund
       - run: npm run lint
       - run: npm run build
       - run: npx playwright install chromium
@@ -38,3 +38,4 @@ jobs:
           name: Forja-Windows-11-x64
           path: windows/output/*.exe
           if-no-files-found: error
+          retention-days: 3

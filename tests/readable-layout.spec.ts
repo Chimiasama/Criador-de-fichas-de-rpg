@@ -22,7 +22,7 @@ test('redistribui a ficha 5e já salva sem perder valores e cabe na prévia de i
     localStorage.setItem('forja_fichas_rpg_active_id_v3', sheet.id);
   }, previous);
   await page.goto('/');
-  await page.getByRole('button', { name: 'Prévia de impressão' }).click();
+  await page.getByRole('button', { name: 'Prévia', exact: true }).click();
   const preview = page.getByRole('dialog', { name: 'Prévia de impressão' });
   await expect(preview.locator('[data-zone-id="' + attributes.id + '"]')).toBeVisible();
   await expect(preview.locator('.preview-cut-warning')).toHaveCount(0);
