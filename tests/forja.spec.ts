@@ -82,7 +82,8 @@ test('os comandos principais cabem em celular e tablet', async ({ page }) => {
     if (width === 360) await newBlank(page);
     const header = page.locator('header').first();
     await expect(header.getByRole('button', { name: 'Nova ficha' })).toBeInViewport();
-    await expect(header.getByRole('button', { name: 'Imprimir / PDF' })).toBeInViewport();
+    await expect(header.getByRole('button', { name: 'Prévia', exact: true })).toBeInViewport();
+    await expect(header.getByRole('button', { name: 'Imprimir', exact: true })).toBeInViewport();
     expect(await header.evaluate(node => node.scrollWidth)).toBeLessThanOrEqual(width);
   }
 });
@@ -189,7 +190,7 @@ test('cria Lobisomem em branco com cinco formas, biblioteca offline e três pág
   await page.getByRole('button', { name: 'SVG', exact: true }).click();
   const svg = await readFile(await (await download).path(), 'utf8');
   expect(svg.match(/<image href="data:image\/svg\+xml;base64,/g)).toHaveLength(5);
-  await page.getByRole('button', { name: 'Prévia de impressão' }).click();
+  await page.getByRole('button', { name: 'Prévia', exact: true }).click();
   const preview = page.getByRole('dialog', { name: 'Prévia de impressão' });
   await expect(preview.locator('.sheet-page-canvas')).toHaveCount(3);
   const pdf = await page.pdf({ preferCSSPageSize: true, printBackground: true });
